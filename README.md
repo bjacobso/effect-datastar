@@ -7,11 +7,13 @@ npm install
 npm run dev        # build demo in watch mode and (re)start the server: http://localhost:3000/users
 npm start          # production build of demo, then node apps/demo/dist/server.js
 npm run dev:board  # live Kanban board example (4-layer Datastar DSL): http://localhost:3001
+npm run dev:electric # server-hosted effect/ui WireHost Kanban board: http://localhost:3002
 npm run build:board # production build of apps/board
 npm run typecheck  # typecheck root + all workspaces
 npm test           # unit + HTTP + package boundary tests (in-process, in-memory SQLite)
 npm run test:e2e   # demo browser tests (builds demo once, real server + Playwright Chromium)
 npm run test:e2e:board # board browser tests (builds board once, real server + Playwright Chromium)
+npm run test:e2e:electric # Electric Effect board browser tests (real server + Playwright Chromium)
 npm run load -- --streams 1000 --rate 5   # load test of live views (after npm run build), see docs/load.md
 ```
 
@@ -386,6 +388,16 @@ Beyond the CRUD generator, `@effect-datastar/datastar` and `@effect-datastar/ui`
 3. **Typed patch slots (`packages/datastar/src/Slot.ts` & `packages/ui/src/Slot.tsx`):** Renderer-agnostic `Slot.make` / `Slot.keyed` and React `reactSlot` / `keyedSlot` helpers pairing a `<Slot.Mount />` target with typed `morph`, `prepend`, `append`, and `remove` SSE patch emitters.
 4. **Unified views (`packages/datastar/src/View.ts`):** `View.make`, `View.action`, and `View.live` bundle a namespaced signal tree (`$`), scoped `slots`, auto-derived server `Datastar.signals` + client `filterSignals`, jittered `retryInterval` for SSE streams, and `.scope(ns)` for multi-instance embedding.
 
+## Electric Effect
+
+`@effect-datastar/electric` (`packages/electric`) hosts standard `effect/ui` `Html.component` apps directly on the server with zero client framework runtime, demonstrated in `apps/electric-board` (`npm run dev:electric`, http://localhost:3002; Playwright E2E via `npm run test:e2e:electric`):
+
+- **`WireHost` (`packages/electric/src/WireHost.ts`):** Implements `effect/ui`'s `Renderer.Host` over an in-memory `WireNode` tree. On each `commit()`, mutations flush as batched `WireFrame` diffs (`Protocol.ts` `PatchOp`s) over SSE; `toHtml()` renders initial SSR HTML with adoption markers (`data-e-id` and `<!--t:id-->`).
+- **`Session` (`packages/electric/src/Session.ts`):** `Session.serve(component, options)` mounts an Effect `HttpRouter` layer serving initial SSR HTML (`GET <path>`), the SSE diff stream (`GET /_electric/stream/:sessionId`), DOM event dispatch (`POST /_electric/event`), homoiconic live model inspection (`GET /_electric/inspect/:sessionId`), direct typed `Message` dispatch (`POST /_electric/dispatch/:sessionId`), and the thin browser applier (`GET /_electric/electric.js`).
+- **`electric.js` (`packages/electric/client/electric.js`):** ~3 KB zero-dependency browser applier that adopts the SSR DOM in place, applies incoming `WireFrame` patches over `EventSource`, and forwards delegated DOM events back to the server in order.
+- **`LiveCollection` (`packages/electric/src/LiveCollection.ts`):** Incremental View Maintenance (IVM) helper that turns a stream of `Insert | Update | Delete | Reset` changes into minimal sorted/filtered `InsertAt | UpdateAt | Move | RemoveAt | Reset` deltas.
+- **`apps/electric-board/`:** Live Kanban board (`BoardStore.ts`, `Board.ts`, `App.ts`, `main.ts`) where `Command.Service` writes directly to an Effect `Reactivity`-backed store and `Subscription` streams live updates to every open browser tab.
+
 ## Layout
 
 The repository is an npm workspaces monorepo (`packages/*` and `apps/*`), with automated package boundary and cycle checks in `test/boundaries.test.ts` (run by `npm test`):
@@ -399,6 +411,7 @@ The repository is an npm workspaces monorepo (`packages/*` and `apps/*`), with a
   - `src/Endpoint.ts`: route plus typed client action (`remove.call({ id })` produces `@delete('/users/3')`)
   - `src/Flash.ts`, `src/Shared.ts`, `src/Metrics.ts`, `client/datastar.js`
 - `packages/reactivity/`: cross-process `Reactivity` (`Broadcast`, `DistributedReactivity`, `SqliteBroadcast`, `PostgresBroadcast.ts`, `Payload`)
+- `packages/electric/`: server-hosted `effect/ui` runtime (`WireHost.ts`, `Session.ts`, `Protocol.ts`, `LiveCollection.ts`, `client/electric.js`)
 - `packages/ui/`: React + StyleX design system, islands, and Datastar JSX runtime
   - `src/jsx-runtime.ts`, `src/jsx-dev-runtime.ts`: Layer 2 — `@jsxImportSource @effect-datastar/ui`
   - `src/Slot.tsx`: Layer 3 — React `reactSlot` and `keyedSlot`
@@ -407,6 +420,7 @@ The repository is an npm workspaces monorepo (`packages/*` and `apps/*`), with a
 - `packages/crud/`: schema-driven CRUD generator (`Resource.ts` + `src/resource/*`, `Query.ts`, `Repo.ts`, `ManyToMany.ts`, `Lookup.ts`, `Field.ts`, `Form.ts`, `Schemas.ts`, `components.tsx`, `Bulk.tsx`, `UrlState.ts`, `Feedback.tsx`, `Api.ts`, `Scope.ts`, `Policy.ts`, `Dialect.ts`)
 - `apps/demo/`: multi-tenant users/teams/tags CRUD app (`src/app/`, `src/auth/`, `scripts/build.ts`, `scripts/load/`, `test/`, `test/e2e/`)
 - `apps/board/`: live Kanban board app showcasing all 4 Datastar DSL layers (`src/BoardStore.ts`, `src/BoardView.tsx`, `src/App.tsx`, `scripts/build.ts`, `test/board.test.ts`)
+- `apps/electric-board/`: server-hosted `effect/ui` Kanban board over `WireHost` + SSE (`src/BoardStore.ts`, `src/Board.ts`, `src/App.ts`, `src/main.ts`, `test/electric-board.test.ts`, `test/e2e/electric-board.test.ts`)
 - `scripts/build-app.ts`: shared esbuild + StyleX + islands + `datastar.js` app build helper (`createAppBuild`)
 - `test/boundaries.test.ts`: enforces monorepo package boundaries (no `packages/` → `apps/` imports, no relative escapes, declared workspace deps, acyclic dependency graph)
 

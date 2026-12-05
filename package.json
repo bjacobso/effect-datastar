@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --filter @effect-datastar/demo dev",
     "dev:board": "pnpm --filter @effect-datastar/board dev",
+    "dev:electric": "pnpm --filter @effect-datastar/electric-board dev",
     "start": "pnpm --filter @effect-datastar/demo start",
     "build": "turbo run build",
     "build:board": "pnpm --filter @effect-datastar/board build",
@@ -19,6 +20,7 @@
     "test": "vitest run",
     "test:e2e": "pnpm --filter @effect-datastar/demo test:e2e",
     "test:e2e:board": "pnpm --filter @effect-datastar/board test:e2e",
+    "test:e2e:electric": "pnpm --filter @effect-datastar/electric-board test:e2e",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "devDependencies": {
