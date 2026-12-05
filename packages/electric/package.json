@@ -1,0 +1,17 @@
+{
+  "name": "@effect-datastar/electric",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*",
+    "./client/electric.js": "./client/electric.js"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "effect": "^4.2.0"
+  }
+}
