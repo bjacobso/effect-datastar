@@ -9,29 +9,29 @@
  * - `view` emits pure `effect/ui/html`; `WireHost` diffs it and streams minimal
  *   `PatchOp` frames over SSE to the ~3 KB `electric.js` applier.
  */
-import { Effect, Layer, Schema, Stream } from "effect"
-import { Reactivity } from "effect/reactivity"
-import { Command, Component, Head, Subscription, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
-import { BOARD_KEY, BoardStore, Card, Column, COLUMNS, Priority } from "./BoardStore.ts"
-import { PriorityPickerLeaf } from "./PriorityPicker.ts"
+import { Effect, Layer, Schema, Stream } from "effect";
+import { Reactivity } from "effect/reactivity";
+import { Command, Component, Head, Subscription, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { BOARD_KEY, BoardStore, Card, Column, COLUMNS, Priority } from "./BoardStore.ts";
+import { PriorityPickerLeaf } from "./PriorityPicker.ts";
 
 const COLUMN_LABEL: Record<Column, string> = {
   todo: "Todo",
   doing: "In Progress",
-  done: "Done"
-}
+  done: "Done",
+};
 
 const NEXT_COLUMNS: Record<Column, ReadonlyArray<Column>> = {
   todo: ["doing", "done"],
   doing: ["todo", "done"],
-  done: ["todo", "doing"]
-}
+  done: ["todo", "doing"],
+};
 
 export const BoardProps = Schema.Struct({
-  initialCards: Schema.Array(Card)
-})
-export type BoardProps = typeof BoardProps.Type
+  initialCards: Schema.Array(Card),
+});
+export type BoardProps = typeof BoardProps.Type;
 
 export const BoardModel = Schema.Struct({
   cards: Schema.Array(Card),
@@ -40,9 +40,9 @@ export const BoardModel = Schema.Struct({
   priority: Priority,
   filter: Schema.String,
   error: Schema.String,
-  busy: Schema.Boolean
-})
-export type BoardModel = typeof BoardModel.Type
+  busy: Schema.Boolean,
+});
+export type BoardModel = typeof BoardModel.Type;
 
 export const BoardMsg = UiSchema.TaggedEnum({
   SetTitle: { value: Schema.String },
@@ -54,63 +54,63 @@ export const BoardMsg = UiSchema.TaggedEnum({
   CreateFailed: { message: Schema.String },
   MoveCard: { id: Schema.Number, column: Column },
   DeleteCard: { id: Schema.Number },
-  BoardSynced: { cards: Schema.Array(Card) }
-})
-export type BoardMsg = typeof BoardMsg.Type
+  BoardSynced: { cards: Schema.Array(Card) },
+});
+export type BoardMsg = typeof BoardMsg.Type;
 
 export class CreateCard extends Command.Service<CreateCard>()("electric-board/CreateCard", {
   args: { title: Schema.String, column: Column, priority: Priority },
-  success: BoardMsg
+  success: BoardMsg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const store = yield* BoardStore
+    Effect.gen(function* () {
+      const store = yield* BoardStore;
       return (args) =>
         store.create(args).pipe(
           Effect.match({
             onSuccess: (card) => BoardMsg.CreateSucceeded({ card }),
-            onFailure: (err) => BoardMsg.CreateFailed({ message: err.message })
-          })
-        )
-    })
-  )
+            onFailure: (err) => BoardMsg.CreateFailed({ message: err.message }),
+          }),
+        );
+    }),
+  );
 }
 
 export class MoveCardCmd extends Command.Service<MoveCardCmd>()("electric-board/MoveCard", {
   args: { id: Schema.Number, column: Column },
-  success: Component.Noop
+  success: Component.Noop,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const store = yield* BoardStore
-      return ({ id, column }) => store.move(id, column).pipe(Effect.as(Component.noop))
-    })
-  )
+    Effect.gen(function* () {
+      const store = yield* BoardStore;
+      return ({ id, column }) => store.move(id, column).pipe(Effect.as(Component.noop));
+    }),
+  );
 }
 
 export class DeleteCardCmd extends Command.Service<DeleteCardCmd>()("electric-board/DeleteCard", {
   args: { id: Schema.Number },
-  success: Component.Noop
+  success: Component.Noop,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const store = yield* BoardStore
-      return ({ id }) => store.remove(id).pipe(Effect.as(Component.noop))
-    })
-  )
+    Effect.gen(function* () {
+      const store = yield* BoardStore;
+      return ({ id }) => store.remove(id).pipe(Effect.as(Component.noop));
+    }),
+  );
 }
 
 export const BoardCommandsLayer = Layer.mergeAll(
   CreateCard.layer,
   MoveCardCmd.layer,
-  DeleteCardCmd.layer
-)
+  DeleteCardCmd.layer,
+);
 
 export const Board = Html.component({
   name: "ElectricBoard",
   props: BoardProps,
   model: BoardModel,
-  message: BoardMsg
+  message: BoardMsg,
 }).make({
   init: ({ props }) => ({
     cards: props.initialCards,
@@ -119,26 +119,24 @@ export const Board = Html.component({
     priority: "med" as const,
     filter: "",
     error: "",
-    busy: false
+    busy: false,
   }),
 
-  head: ({ model }) => [
-    Head.title(`Electric Board (${model.cards.length})`)
-  ],
+  head: ({ model }) => [Head.title(`Electric Board (${model.cards.length})`)],
 
   subscriptions: () => [
     Subscription.make(
       "board-live",
       Stream.unwrap(
-        Effect.gen(function*() {
-          const store = yield* BoardStore
-          const reactivity = yield* Reactivity.Reactivity
-          return reactivity.stream(BOARD_KEY, store.list).pipe(
-            Stream.map((cards) => BoardMsg.BoardSynced({ cards }))
-          )
-        })
-      )
-    )
+        Effect.gen(function* () {
+          const store = yield* BoardStore;
+          const reactivity = yield* Reactivity.Reactivity;
+          return reactivity
+            .stream(BOARD_KEY, store.list)
+            .pipe(Stream.map((cards) => BoardMsg.BoardSynced({ cards })));
+        }),
+      ),
+    ),
   ],
 
   update: {
@@ -153,8 +151,8 @@ export const Board = Html.component({
         CreateCard.make({
           title: $.model.title,
           column: $.model.column,
-          priority: $.model.priority
-        })
+          priority: $.model.priority,
+        }),
       ),
 
     CreateSucceeded: ($) => $.evolve({ busy: false, title: "", error: "" }),
@@ -163,21 +161,24 @@ export const Board = Html.component({
 
     MoveCard: ($, { id, column }) => $.run(MoveCardCmd.make({ id, column })),
 
-    DeleteCard: ($, { id }) => $.run(DeleteCardCmd.make({ id }))
+    DeleteCard: ($, { id }) => $.run(DeleteCardCmd.make({ id })),
   },
 
   view: (h, model) => {
-    const query = model.filter.trim().toLowerCase()
-    const visible = query.length === 0
-      ? model.cards
-      : model.cards.filter((c) => c.title.toLowerCase().includes(query))
+    const query = model.filter.trim().toLowerCase();
+    const visible =
+      query.length === 0
+        ? model.cards
+        : model.cards.filter((c) => c.title.toLowerCase().includes(query));
 
     return h.main.class("page").children(
       h.header.class("header").children(
-        h.div.class("title-group").children(
-          h.h1.class("title").children("Electric Effect Board"),
-          h.span.class("pill").children("Server-Hosted effect/ui · WireHost + ClientLeaf")
-        ),
+        h.div
+          .class("title-group")
+          .children(
+            h.h1.class("title").children("Electric Effect Board"),
+            h.span.class("pill").children("Server-Hosted effect/ui · WireHost + ClientLeaf"),
+          ),
         h.div.class("filter-bar").children(
           h.input
             .class(query.length > 0 ? "filter-input active" : "filter-input")
@@ -188,8 +189,8 @@ export const Board = Html.component({
             .on("input", ({ value }) => BoardMsg.SetFilter({ value })),
           query.length > 0
             ? h.span.class("filter-badge").children(`Filter: ${model.filter.trim()}`)
-            : undefined
-        )
+            : undefined,
+        ),
       ),
       h.form
         .class("composer")
@@ -210,14 +211,16 @@ export const Board = Html.component({
             .attr("aria-label", "Column")
             .value(model.column)
             .on("change", ({ value }) =>
-              Schema.is(Column)(value) ? BoardMsg.SetColumn({ value }) : undefined
+              Schema.is(Column)(value) ? BoardMsg.SetColumn({ value }) : undefined,
             )
             .children(
-              ...COLUMNS.map((col) => h.option.key(col).attr("value", col).children(COLUMN_LABEL[col]))
+              ...COLUMNS.map((col) =>
+                h.option.key(col).attr("value", col).children(COLUMN_LABEL[col]),
+              ),
             ),
           PriorityPickerLeaf(h, {
             value: model.priority,
-            disabled: model.busy
+            disabled: model.busy,
           })
             .class("priority-picker-host")
             .on("selected", ({ value }) => BoardMsg.SetPriority({ value })),
@@ -228,47 +231,61 @@ export const Board = Html.component({
             .children("Add Card"),
           model.error.length > 0
             ? h.p.class("error").attr("role", "alert").children(model.error)
-            : undefined
+            : undefined,
         ),
       h.section.class("columns").children(
         ...COLUMNS.map((col) => {
-          const colCards = visible.filter((c) => c.column === col)
-          return h.div.key(col).class("column").attr("data-column", col).children(
-            h.div.class("column-header").children(
-              h.h2.class("column-title").children(COLUMN_LABEL[col]),
-              h.span.class("count").attr("data-count", col).children(String(colCards.length))
-            ),
-            h.div.class("list").children(
-              ...colCards.map((card) =>
-                h.article.key(String(card.id)).class("card").attr("data-card-id", String(card.id)).children(
-                  h.div.class("card-top").children(
-                    h.span.class("card-title").children(card.title),
-                    h.span.class(`priority priority-${card.priority}`).children(card.priority)
-                  ),
-                  h.div.class("card-actions").children(
-                    ...NEXT_COLUMNS[card.column].map((target) =>
-                      h.button
-                        .key(target)
-                        .class("card-btn")
-                        .attr("type", "button")
-                        .on("click", BoardMsg.MoveCard({ id: card.id, column: target }))
-                        .children(`-> ${COLUMN_LABEL[target]}`)
+          const colCards = visible.filter((c) => c.column === col);
+          return h.div
+            .key(col)
+            .class("column")
+            .attr("data-column", col)
+            .children(
+              h.div
+                .class("column-header")
+                .children(
+                  h.h2.class("column-title").children(COLUMN_LABEL[col]),
+                  h.span.class("count").attr("data-count", col).children(String(colCards.length)),
+                ),
+              h.div.class("list").children(
+                ...colCards.map((card) =>
+                  h.article
+                    .key(String(card.id))
+                    .class("card")
+                    .attr("data-card-id", String(card.id))
+                    .children(
+                      h.div
+                        .class("card-top")
+                        .children(
+                          h.span.class("card-title").children(card.title),
+                          h.span
+                            .class(`priority priority-${card.priority}`)
+                            .children(card.priority),
+                        ),
+                      h.div.class("card-actions").children(
+                        ...NEXT_COLUMNS[card.column].map((target) =>
+                          h.button
+                            .key(target)
+                            .class("card-btn")
+                            .attr("type", "button")
+                            .on("click", BoardMsg.MoveCard({ id: card.id, column: target }))
+                            .children(`-> ${COLUMN_LABEL[target]}`),
+                        ),
+                        h.button
+                          .class("card-btn delete-btn")
+                          .attr("type", "button")
+                          .on("click", BoardMsg.DeleteCard({ id: card.id }))
+                          .children("Delete"),
+                      ),
                     ),
-                    h.button
-                      .class("card-btn delete-btn")
-                      .attr("type", "button")
-                      .on("click", BoardMsg.DeleteCard({ id: card.id }))
-                      .children("Delete")
-                  )
-                )
-              )
-            )
-          )
-        })
-      )
-    )
-  }
-})
+                ),
+              ),
+            );
+        }),
+      ),
+    );
+  },
+});
 
 export const BOARD_CSS = `
 :root {
@@ -390,4 +407,4 @@ electric-client.priority-picker-host { display: inline-flex; align-items: center
 .priority-picker-item[data-selected] { font-weight: 600; }
 .priority-picker-item-text { flex: 1; }
 .priority-picker-check { color: var(--accent); font-weight: 700; }
-`
+`;

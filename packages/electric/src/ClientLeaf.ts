@@ -11,41 +11,41 @@
  *   back to the server parent's `.on(eventName, handler)` with Schema-decoded
  *   `detail`.
  */
-import { Schema } from "effect"
-import type { View } from "effect/ui"
-import { Html } from "effect/ui/html"
+import { Schema } from "effect";
+import type { View } from "effect/ui";
+import { Html } from "effect/ui/html";
 
-export const CLIENT_LEAF_TAG = "electric-client" as const
+export const CLIENT_LEAF_TAG = "electric-client" as const;
 
 type EventTypesOf<E> = {
-  readonly [K in keyof E]: E[K] extends Schema.Decoder<infer A> ? A : never
-}
+  readonly [K in keyof E]: E[K] extends Schema.Decoder<infer A> ? A : never;
+};
 
 export interface ClientLeafConfig<
   Name extends string,
   Props extends Schema.Top,
-  Events extends Readonly<Record<string, Schema.Decoder<unknown>>>
+  Events extends Readonly<Record<string, Schema.Decoder<unknown>>>,
 > {
-  readonly name: Name
-  readonly props: Props
-  readonly events: Events
+  readonly name: Name;
+  readonly props: Props;
+  readonly events: Events;
 }
 
 export interface ClientLeafBinding<
   Name extends string,
   Props,
-  Events extends Readonly<Record<string, Schema.Decoder<unknown>>>
+  Events extends Readonly<Record<string, Schema.Decoder<unknown>>>,
 > {
   <Msg>(
     h: Html.H<Msg>,
-    props: Props
+    props: Props,
   ): View.Shorthand<
     Html.CustomElement<Msg, never, {}, EventTypesOf<Events>, typeof CLIENT_LEAF_TAG>
-  >
-  readonly tag: typeof CLIENT_LEAF_TAG
-  readonly name: Name
-  readonly props: Schema.Codec<Props, unknown>
-  readonly events: Events
+  >;
+  readonly tag: typeof CLIENT_LEAF_TAG;
+  readonly name: Name;
+  readonly props: Schema.Codec<Props, unknown>;
+  readonly events: Events;
 }
 
 /**
@@ -55,39 +55,39 @@ export interface ClientLeafBinding<
 export const define = <
   const Name extends string,
   Props extends Schema.Codec<any, any, never, never>,
-  const Events extends Readonly<Record<string, Schema.Decoder<unknown>>> = {}
+  const Events extends Readonly<Record<string, Schema.Decoder<unknown>>> = {},
 >(
-  config: ClientLeafConfig<Name, Props, Events>
+  config: ClientLeafConfig<Name, Props, Events>,
 ): ClientLeafBinding<Name, Props["Type"], Events> => {
   const custom = Html.customElement({
     tag: CLIENT_LEAF_TAG,
-    events: config.events
-  })
-  const encodeProps = Schema.encodeUnknownSync(config.props)
+    events: config.events,
+  });
+  const encodeProps = Schema.encodeUnknownSync(config.props);
 
   const render = <Msg>(
     h: Html.H<Msg>,
-    props: Props["Type"]
+    props: Props["Type"],
   ): View.Shorthand<
     Html.CustomElement<Msg, never, {}, EventTypesOf<Events>, typeof CLIENT_LEAF_TAG>
   > => {
-    const encoded = encodeProps(props)
+    const encoded = encodeProps(props);
     return custom(h)
       .attr("data-leaf", config.name)
       .attr("data-props", JSON.stringify(encoded)) as View.Shorthand<
       Html.CustomElement<Msg, never, {}, EventTypesOf<Events>, typeof CLIENT_LEAF_TAG>
-    >
-  }
+    >;
+  };
 
   Object.defineProperty(render, "name", {
     value: config.name,
     enumerable: true,
-    configurable: true
-  })
+    configurable: true,
+  });
 
   return Object.assign(render, {
     tag: CLIENT_LEAF_TAG,
     props: config.props as Schema.Codec<Props["Type"], unknown>,
-    events: config.events
-  }) as ClientLeafBinding<Name, Props["Type"], Events>
-}
+    events: config.events,
+  }) as ClientLeafBinding<Name, Props["Type"], Events>;
+};
