@@ -74,19 +74,21 @@ if (initEl && rootEl) {
     }
   }
 
-  adoptTree(rootEl)
-
-  // Hydrate initial event registrations and controlled properties
-  for (const [idStr, specs] of Object.entries(init.events || {})) {
-    setEventsFor(Number(idStr), specs)
-  }
-  for (const [idStr, props] of Object.entries(init.props || {})) {
-    const el = nodes.get(Number(idStr))
-    if (!el) continue
-    for (const [k, v] of Object.entries(props)) {
-      if (k in el) el[k] = v
+  const hydrateInit = (payload) => {
+    for (const [idStr, specs] of Object.entries(payload.events || {})) {
+      setEventsFor(Number(idStr), specs)
+    }
+    for (const [idStr, props] of Object.entries(payload.props || {})) {
+      const el = nodes.get(Number(idStr))
+      if (!el) continue
+      for (const [k, v] of Object.entries(props)) {
+        if (k in el) el[k] = v
+      }
     }
   }
+
+  adoptTree(rootEl)
+  hydrateInit(init)
 
   // 2. Apply batched `WireFrame` ops from the server
   const applyOp = (op) => {
@@ -169,18 +171,85 @@ if (initEl && rootEl) {
     }
   }
 
-  // 3. Connect SSE stream for live diffs
-  const source = new EventSource(streamUrl)
-  source.addEventListener("open", () => {
-    rootEl.dataset.electricConnected = "true"
-  })
-  source.addEventListener("error", () => {
-    rootEl.dataset.electricConnected = "false"
-  })
-  source.addEventListener("frame", (evt) => {
-    const frame = JSON.parse(evt.data)
-    for (const op of frame.ops) applyOp(op)
-  })
+  // 3. Connect SSE stream for live diffs with automatic reconnect & snapshot recovery
+  let lastSeq = typeof init.seq === "number" ? init.seq : 0
+  /** @type {EventSource | null} */
+  let source = null
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let reconnectTimer = null
+  let retryDelay = 250
+  const MAX_RETRY_DELAY = 5000
+
+  /** @param {"connected" | "reconnecting"} state */
+  const setState = (state) => {
+    rootEl.setAttribute("data-electric-state", state)
+    rootEl.dataset.electricConnected = state === "connected" ? "true" : "false"
+  }
+
+  const buildStreamUrl = () => {
+    const sep = streamUrl.includes("?") ? "&" : "?"
+    return `${streamUrl}${sep}since=${lastSeq}`
+  }
+
+  const scheduleReconnect = () => {
+    if (reconnectTimer !== null) return
+    setState("reconnecting")
+    const delay = retryDelay
+    retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY)
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null
+      connect()
+    }, delay)
+  }
+
+  const connect = () => {
+    if (source) {
+      source.close()
+      source = null
+    }
+    const es = new EventSource(buildStreamUrl())
+    source = es
+
+    es.addEventListener("open", () => {
+      if (source !== es) return
+      retryDelay = 250
+      setState("connected")
+    })
+
+    es.addEventListener("error", () => {
+      if (source !== es) return
+      es.close()
+      source = null
+      scheduleReconnect()
+    })
+
+    es.addEventListener("frame", (evt) => {
+      const frame = JSON.parse(evt.data)
+      if (typeof frame.seq === "number") {
+        if (frame.seq <= lastSeq) return
+        lastSeq = frame.seq
+      }
+      for (const op of frame.ops) applyOp(op)
+    })
+
+    es.addEventListener("snapshot", (evt) => {
+      const snapshot = JSON.parse(evt.data)
+      rootEl.innerHTML = snapshot.html
+      nodes.clear()
+      nodes.set(0, rootEl)
+      eventMap.clear()
+      adoptTree(rootEl)
+      hydrateInit(snapshot.init || {})
+      if (typeof snapshot.seq === "number") {
+        lastSeq = snapshot.seq
+      } else if (snapshot.init && typeof snapshot.init.seq === "number") {
+        lastSeq = snapshot.init.seq
+      }
+    })
+  }
+
+  setState("reconnecting")
+  connect()
 
   // 4. Build `effect/ui/html`-compatible plain payloads for DOM events
   const buildPayload = (type, target, evt) => {

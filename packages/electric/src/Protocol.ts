@@ -106,8 +106,28 @@ export type ClientEvent = typeof ClientEvent.Type
  */
 export interface InitPayload {
   readonly sessionId: string
+  readonly seq: number
   readonly events: Record<string, ReadonlyArray<EventSpec>>
   readonly props: Record<string, Record<string, unknown>>
   readonly streamUrl: string
   readonly eventUrl: string
 }
+
+/**
+ * Full-tree recovery snapshot emitted as `event: snapshot` when a reconnecting
+ * client's `since` sequence fell behind the server's bounded frame ring buffer.
+ */
+export interface SnapshotPayload {
+  readonly seq: number
+  readonly html: string
+  readonly init: InitPayload
+}
+
+export type FrameReplay =
+  | { readonly _tag: "Delta"; readonly frames: ReadonlyArray<WireFrame> }
+  | {
+    readonly _tag: "Snapshot"
+    readonly seq: number
+    readonly html: string
+    readonly init: InitPayload
+  }

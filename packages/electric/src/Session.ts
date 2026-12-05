@@ -13,11 +13,11 @@
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import { Effect, Exit, Layer, Schema, Scope, Stream } from "effect"
+import { Duration, Effect, Exit, Layer, Queue, Schema, Scope, Stream } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import type { Component, Renderer, View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { ClientEvent, type WireFrame } from "./Protocol.ts"
+import { ClientEvent, type SnapshotPayload, type WireFrame } from "./Protocol.ts"
 import * as WireHost from "./WireHost.ts"
 
 const CLIENT_JS_PATH = fileURLToPath(new URL("../client/electric.js", import.meta.url))
@@ -36,6 +36,8 @@ export interface LiveSession {
   readonly scope: Scope.Closeable
   readonly messageSchema: Schema.Top
   lastActive: number
+  activeStreams: number
+  evictionTimer: ReturnType<typeof setTimeout> | undefined
 }
 
 export interface SessionManager {
@@ -58,15 +60,34 @@ export interface ServeOptions<Props, R = never> {
   readonly stylesheets?: ReadonlyArray<string> | undefined
   /** Compute props for each incoming page request. */
   readonly props: Effect.Effect<Props, never, R> | Props
+  /** Grace period before evicting a disconnected session with no active SSE stream (default `30 seconds`). */
+  readonly gracePeriod?: Duration.Input | undefined
+  /** Interval between SSE keepalive comments (default `15 seconds`). */
+  readonly keepaliveInterval?: Duration.Input | undefined
+  /** Maximum number of committed frames retained per session for delta replay (default `64`). */
+  readonly maxHistory?: number | undefined
   /** Optional hook to expose the session manager for tests / metrics. */
   readonly onManager?: ((manager: SessionManager) => void) | undefined
 }
 
+const textEncoder = new TextEncoder()
+
 const encodeSseFrame = (frame: WireFrame): Uint8Array =>
-  new TextEncoder().encode(`event: frame\ndata: ${JSON.stringify(frame)}\n\n`)
+  textEncoder.encode(`id: ${frame.seq}\nevent: frame\ndata: ${JSON.stringify(frame)}\n\n`)
+
+const encodeSseSnapshot = (snapshot: SnapshotPayload): Uint8Array =>
+  textEncoder.encode(`id: ${snapshot.seq}\nevent: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`)
 
 const encodeSseComment = (comment: string): Uint8Array =>
-  new TextEncoder().encode(`: ${comment}\n\n`)
+  textEncoder.encode(`: ${comment}\n\n`)
+
+const parseSinceSeq = (req: HttpServerRequest.HttpServerRequest): number | undefined => {
+  const url = new URL(req.url, "http://localhost")
+  const raw = url.searchParams.get("since") ?? req.headers["last-event-id"]
+  if (raw === null || raw === undefined || raw.trim() === "") return undefined
+  const parsed = Number(raw)
+  return Number.isInteger(parsed) ? parsed : undefined
+}
 
 const serializeJsonSafe = (value: unknown): string =>
   JSON.stringify(value).replace(/[<\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
@@ -123,15 +144,37 @@ export const serve = <
 > => {
   const pagePath = options.path ?? "/"
   const prefix = options.prefix ?? "/_electric"
+  const gracePeriodMs = Duration.toMillis(Duration.fromInputUnsafe(options.gracePeriod ?? "30 seconds"))
+  const keepaliveMs = Duration.toMillis(Duration.fromInputUnsafe(options.keepaliveInterval ?? "15 seconds"))
   const sessions = new Map<string, LiveSession>()
+
+  const cancelEviction = (session: LiveSession) => {
+    if (session.evictionTimer !== undefined) {
+      clearTimeout(session.evictionTimer)
+      session.evictionTimer = undefined
+    }
+  }
 
   const closeSession = (id: string): Effect.Effect<void> =>
     Effect.suspend(() => {
       const session = sessions.get(id)
       if (!session) return Effect.void
+      cancelEviction(session)
       sessions.delete(id)
       return Scope.close(session.scope, Exit.void)
     })
+
+  const scheduleEviction = (session: LiveSession) => {
+    cancelEviction(session)
+    const timer = setTimeout(() => {
+      session.evictionTimer = undefined
+      if (session.activeStreams === 0 && sessions.has(session.id)) {
+        Effect.runFork(closeSession(session.id))
+      }
+    }, gracePeriodMs)
+    timer.unref?.()
+    session.evictionTimer = timer
+  }
 
   const manager: SessionManager = {
     get: (id) => sessions.get(id),
@@ -171,7 +214,9 @@ export const serve = <
             ? yield* (options.props as Effect.Effect<Props, never, Exclude<R | RP, Renderer.Renderer | Html.Host>>)
             : options.props
 
-          const mounted = yield* (WireHost.mount(component, propsInput as never) as Effect.Effect<
+          const mounted = yield* (WireHost.mount(component, propsInput as never, {
+            maxHistory: options.maxHistory
+          }) as Effect.Effect<
             WireHost.MountedWire<Model, Msg, Props>,
             never,
             Exclude<R | RP, Renderer.Renderer | Html.Host> | Scope.Scope
@@ -186,7 +231,9 @@ export const serve = <
             root: mounted.root,
             scope,
             messageSchema: component.message,
-            lastActive: Date.now()
+            lastActive: Date.now(),
+            activeStreams: 0,
+            evictionTimer: undefined
           }
           sessions.set(sessionId, session)
 
@@ -215,23 +262,89 @@ export const serve = <
         }).pipe(Effect.provideContext(ctx))
       )
 
-      // Stream live `WireFrame` diffs over SSE; closing the tab closes the session Scope
+      // Stream live `WireFrame` diffs over SSE with reconnect replay & grace-window eviction
       yield* router.add(
         "GET",
         `${prefix}/stream/:sessionId` as `/${string}`,
         Effect.gen(function*() {
           const params = yield* HttpRouter.params
+          const req = yield* HttpServerRequest.HttpServerRequest
           const sessionId = params.sessionId
           const session = sessionId ? sessions.get(sessionId) : undefined
           if (!sessionId || !session) {
             return HttpServerResponse.text("Session not found", { status: 404 })
           }
 
-          const sseStream = Stream.concat(
-            Stream.make(encodeSseComment(`connected ${sessionId}`)),
-            session.wire.frames.pipe(Stream.map(encodeSseFrame))
-          ).pipe(
-            Stream.ensuring(closeSession(sessionId))
+          const sinceSeq = parseSinceSeq(req)
+          cancelEviction(session)
+          session.lastActive = Date.now()
+
+          const initOptions: WireHost.InitPayloadOptions = {
+            sessionId,
+            streamUrl: `${prefix}/stream/${sessionId}`,
+            eventUrl: `${prefix}/event`
+          }
+
+          const sseStream = Stream.callback<Uint8Array>((queue) =>
+            Effect.acquireRelease(
+              Effect.sync(() => {
+                cancelEviction(session)
+                session.activeStreams += 1
+                session.lastActive = Date.now()
+
+                let minLiveSeq = -1
+                const unsubscribe = session.wire.subscribe((frame) => {
+                  if (frame.seq > minLiveSeq) {
+                    session.lastActive = Date.now()
+                    Queue.offerUnsafe(queue, encodeSseFrame(frame))
+                  }
+                })
+
+                Queue.offerUnsafe(queue, encodeSseComment(`connected ${sessionId}`))
+
+                if (sinceSeq !== undefined) {
+                  const replay = session.wire.framesSince(sinceSeq, initOptions)
+                  if (replay._tag === "Delta") {
+                    minLiveSeq = sinceSeq
+                    for (const frame of replay.frames) {
+                      Queue.offerUnsafe(queue, encodeSseFrame(frame))
+                      if (frame.seq > minLiveSeq) minLiveSeq = frame.seq
+                    }
+                  } else {
+                    Queue.offerUnsafe(
+                      queue,
+                      encodeSseSnapshot({
+                        seq: replay.seq,
+                        html: replay.html,
+                        init: replay.init
+                      })
+                    )
+                    minLiveSeq = replay.seq
+                  }
+                }
+
+                const keepaliveTimer = keepaliveMs > 0
+                  ? setInterval(() => {
+                    Queue.offerUnsafe(queue, encodeSseComment("keepalive"))
+                  }, keepaliveMs)
+                  : undefined
+                keepaliveTimer?.unref?.()
+
+                return { unsubscribe, keepaliveTimer }
+              }),
+              ({ unsubscribe, keepaliveTimer }) =>
+                Effect.sync(() => {
+                  unsubscribe()
+                  if (keepaliveTimer !== undefined) {
+                    clearInterval(keepaliveTimer)
+                  }
+                  session.activeStreams = Math.max(0, session.activeStreams - 1)
+                  session.lastActive = Date.now()
+                  if (session.activeStreams === 0 && sessions.has(sessionId)) {
+                    scheduleEviction(session)
+                  }
+                })
+            )
           )
 
           return HttpServerResponse.stream(sseStream, {

@@ -11,7 +11,9 @@ import { Effect, Layer, Queue, Stream } from "effect"
 import type * as Scope from "effect/Scope"
 import { type Component, Renderer, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import type { EventSpec, InitPayload, PatchOp, WireFrame } from "./Protocol.ts"
+import type { EventSpec, FrameReplay, InitPayload, PatchOp, WireFrame } from "./Protocol.ts"
+
+const DEFAULT_MAX_HISTORY = 64
 
 const VOID_TAGS = new Set([
   "area",
@@ -97,6 +99,12 @@ export type WireChild = WireElement | WireText
 export type WireParent = WireRoot | WireElement
 export type WireNode = WireRoot | WireElement | WireText
 
+export interface InitPayloadOptions {
+  readonly sessionId: string
+  readonly streamUrl: string
+  readonly eventUrl: string
+}
+
 export interface WireHostInstance {
   readonly root: WireRoot
   readonly host: Renderer.Host<WireNode>
@@ -104,20 +112,25 @@ export interface WireHostInstance {
   readonly rendererLayer: Layer.Layer<Renderer.Renderer | Html.Host>
   /** Current document title set by component `head`. */
   readonly title: () => string | undefined
+  /** Current monotonic frame sequence number (0 before first commit). */
+  readonly seq: () => number
   /** Subscribe to every committed `WireFrame` after subscription. */
   readonly frames: Stream.Stream<WireFrame>
-  /** All frames committed since this host was created (useful for tests/replay). */
+  /** Synchronous low-level subscription returning an unsubscribe function. */
+  readonly subscribe: (listener: (frame: WireFrame) => void) => () => void
+  /** Bounded ring buffer of the last `maxHistory` committed frames. */
   readonly history: () => ReadonlyArray<WireFrame>
+  /**
+   * Return missed frames since `sinceSeq` as a `Delta`, or a full `Snapshot`
+   * if `sinceSeq` fell behind the bounded frame ring buffer.
+   */
+  readonly framesSince: (sinceSeq: number, initOptions?: InitPayloadOptions) => FrameReplay
   /** Dispatch a browser event into the mounted `effect/ui` tree. */
   readonly dispatchEvent: (nodeId: number, event: string, payload: unknown) => boolean
   /** Serialize the current tree to SSR HTML with adoption markers. */
   readonly toHtml: () => string
   /** Build initial hydration metadata for `electric.js`. */
-  readonly initPayload: (options: {
-    readonly sessionId: string
-    readonly streamUrl: string
-    readonly eventUrl: string
-  }) => InitPayload
+  readonly initPayload: (options: InitPayloadOptions) => InitPayload
 }
 
 const preventDefaultMode = (options: View.EventOptions | undefined): EventSpec["preventDefault"] => {
@@ -128,13 +141,15 @@ const preventDefaultMode = (options: View.EventOptions | undefined): EventSpec["
 
 export const make = (options?: {
   readonly recordHistory?: boolean | undefined
+  readonly maxHistory?: number | undefined
 }): WireHostInstance => {
   let nextId = 1
   let seq = 0
+  let evictedUpTo = 0
   let currentTitle: string | undefined = undefined
   let pendingOps: Array<PatchOp> = []
-  const recordedFrames: Array<WireFrame> = []
-  const recordHistory = options?.recordHistory ?? false
+  const maxHistory = Math.max(0, options?.maxHistory ?? DEFAULT_MAX_HISTORY)
+  const ringBuffer: Array<WireFrame> = []
 
   const root: WireRoot = {
     _tag: "Root",
@@ -173,7 +188,15 @@ export const make = (options?: {
       ops: pendingOps
     }
     pendingOps = []
-    if (recordHistory) recordedFrames.push(frame)
+    if (maxHistory > 0) {
+      ringBuffer.push(frame)
+      if (ringBuffer.length > maxHistory) {
+        const evicted = ringBuffer.shift()!
+        evictedUpTo = evicted.seq
+      }
+    } else {
+      evictedUpTo = frame.seq
+    }
     for (const sub of subscribers) {
       sub(frame)
     }
@@ -447,17 +470,43 @@ export const make = (options?: {
     sessionId,
     streamUrl,
     eventUrl
-  }: {
-    readonly sessionId: string
-    readonly streamUrl: string
-    readonly eventUrl: string
-  }): InitPayload => {
+  }: InitPayloadOptions): InitPayload => {
     const events: Record<string, ReadonlyArray<EventSpec>> = {}
     const props: Record<string, Record<string, unknown>> = {}
     for (const child of root.children) {
       collectInit(child, events, props)
     }
-    return { sessionId, events, props, streamUrl, eventUrl }
+    return { sessionId, seq, events, props, streamUrl, eventUrl }
+  }
+
+  const subscribe = (listener: (frame: WireFrame) => void): (() => void) => {
+    subscribers.add(listener)
+    return () => {
+      subscribers.delete(listener)
+    }
+  }
+
+  const framesSince = (
+    sinceSeq: number,
+    initOptions?: InitPayloadOptions
+  ): FrameReplay => {
+    if (Number.isNaN(sinceSeq) || sinceSeq < evictedUpTo) {
+      return {
+        _tag: "Snapshot",
+        seq,
+        html: toHtml(),
+        init: initPayload(
+          initOptions ?? { sessionId: "", streamUrl: "", eventUrl: "" }
+        )
+      }
+    }
+    if (sinceSeq >= seq) {
+      return { _tag: "Delta", frames: [] }
+    }
+    return {
+      _tag: "Delta",
+      frames: ringBuffer.filter((f) => f.seq > sinceSeq)
+    }
   }
 
   return {
@@ -466,8 +515,11 @@ export const make = (options?: {
     htmlHostLayer,
     rendererLayer,
     title: () => currentTitle,
+    seq: () => seq,
     frames,
-    history: () => recordedFrames,
+    subscribe,
+    history: () => ringBuffer.slice(),
+    framesSince,
     dispatchEvent,
     toHtml,
     initPayload
@@ -497,6 +549,7 @@ export const mount = <
   props: Component.PropsInput<Props, never, RP>,
   options?: {
     readonly recordHistory?: boolean | undefined
+    readonly maxHistory?: number | undefined
     readonly key?: string | undefined
   }
 ): Effect.Effect<
@@ -505,7 +558,10 @@ export const mount = <
   Exclude<R | RP, Renderer.Renderer | Html.Host> | Scope.Scope
 > =>
   Effect.gen(function*() {
-    const wire = make({ recordHistory: options?.recordHistory })
+    const wire = make({
+      recordHistory: options?.recordHistory,
+      maxHistory: options?.maxHistory
+    })
     const root = yield* Renderer.mount(component, props, wire.root, {
       key: options?.key
     }).pipe(Effect.provide(wire.rendererLayer)) as Effect.Effect<
