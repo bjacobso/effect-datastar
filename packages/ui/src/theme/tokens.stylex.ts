@@ -1,12 +1,12 @@
 // From `@dw/ui` (packages/ui/src/theme/tokens.stylex.ts), unchanged.
-import * as stylex from "@stylexjs/stylex"
-import { dark, light } from "./palette.stylex.ts"
+import * as stylex from "@stylexjs/stylex";
+import { dark, light } from "./palette.stylex.ts";
 
 // Every token is a CSS custom property with a stable `--dw-*` name (StyleX keeps keys that start
 // with `--` as written), so a host page can re-skin the app with plain CSS. See docs/theming.md.
 
-const DARK = "@media (prefers-color-scheme: dark)"
-const REDUCED = "@media (prefers-reduced-motion: reduce)"
+const DARK = "@media (prefers-color-scheme: dark)";
+const REDUCED = "@media (prefers-reduced-motion: reduce)";
 
 export const color = stylex.defineVars({
   "--dw-scheme": "light dark",
@@ -38,13 +38,13 @@ export const color = stylex.defineVars({
   "--dw-neutral-soft": { default: light.neutralSoft, [DARK]: dark.neutralSoft },
   "--dw-focus-ring": { default: light.focusRing, [DARK]: dark.focusRing },
   "--dw-backdrop": { default: light.backdrop, [DARK]: dark.backdrop },
-})
+});
 
 export const shadow = stylex.defineVars({
   "--dw-shadow-sm": { default: light.shadowSm, [DARK]: dark.shadowSm },
   "--dw-shadow-md": { default: light.shadowMd, [DARK]: dark.shadowMd },
   "--dw-shadow-lg": { default: light.shadowLg, [DARK]: dark.shadowLg },
-})
+});
 
 export const space = stylex.defineVars({
   "--dw-space-1": "4px",
@@ -55,14 +55,14 @@ export const space = stylex.defineVars({
   "--dw-space-6": "24px",
   "--dw-space-8": "32px",
   "--dw-space-10": "40px",
-})
+});
 
 export const radius = stylex.defineVars({
   "--dw-radius-sm": "6px",
   "--dw-radius-md": "8px",
   "--dw-radius-lg": "12px",
   "--dw-radius-full": "999px",
-})
+});
 
 export const font = stylex.defineVars({
   "--dw-font-sans":
@@ -80,13 +80,13 @@ export const font = stylex.defineVars({
   "--dw-weight-semibold": "600",
   "--dw-leading": "1.5",
   "--dw-leading-tight": "1.25",
-})
+});
 
 export const motion = stylex.defineVars({
   "--dw-duration-fast": { default: "120ms", [REDUCED]: "0ms" },
   "--dw-duration-normal": { default: "200ms", [REDUCED]: "0ms" },
   "--dw-ease-out": "cubic-bezier(0.16, 1, 0.3, 1)",
-})
+});
 
 export const size = stylex.defineVars({
   "--dw-control-sm": "30px",
@@ -94,4 +94,4 @@ export const size = stylex.defineVars({
   "--dw-header-height": "56px",
   "--dw-page-width": "1180px",
   "--dw-party-width": "720px",
-})
+});

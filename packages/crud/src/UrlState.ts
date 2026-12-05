@@ -26,8 +26,8 @@
  *
  * Only one table per page owns the URL (the list page's); embeds don't.
  */
-import { Schema } from "effect"
-import { Action, type ActionLike, raw, Signals } from "@effect-datastar/datastar/Expr.ts"
+import { Schema } from "effect";
+import { Action, type ActionLike, raw, Signals } from "@effect-datastar/datastar/Expr.ts";
 
 const urlSignals = (ns: string) =>
   Signals.from(
@@ -35,45 +35,50 @@ const urlSignals = (ns: string) =>
       _url: Schema.String,
       _nav: Schema.String,
       _typing: Schema.Boolean,
-      _pushed: Schema.Boolean
+      _pushed: Schema.Boolean,
     }),
-    ns
-  )
+    ns,
+  );
 
 /** The local signals the effect uses, with their initial values. `url` is the page's canonical URL. */
-export const initial = (url: string) => ({ _url: url, _nav: "replace", _typing: false, _pushed: false })
+export const initial = (url: string) => ({
+  _url: url,
+  _nav: "replace",
+  _typing: false,
+  _pushed: false,
+});
 
 /** Effect for the table's section: keeps the address bar in step with `_url`. */
 export const effect = (ns: string): Action => {
-  const $ = urlSignals(ns)
-  const here = raw<string>("location.pathname + location.search")
-  const replace = Action.raw(`history.replaceState(history.state, '', ${$._url.toExpr()})`)
+  const $ = urlSignals(ns);
+  const here = raw<string>("location.pathname + location.search");
+  const replace = Action.raw(`history.replaceState(history.state, '', ${$._url.toExpr()})`);
   const push = Action.seq(
     Action.raw(`history.pushState(null, '', ${$._url.toExpr()})`),
-    $._pushed.set($._typing)
-  )
+    $._pushed.set($._typing),
+  );
   return Action.seq(
     Action.when(
       $._url.isNotNull().and($._url.neq("")).and($._url.neq(here)),
       Action.raw(
-        `if (${$._nav.eq("replace").or($._typing.and($._pushed)).toExpr()}) { ${replace.toExpr()} } else { ${push.toExpr()} }`
-      )
+        `if (${$._nav.eq("replace").or($._typing.and($._pushed)).toExpr()}) { ${replace.toExpr()} } else { ${push.toExpr()} }`,
+      ),
     ),
-    $._nav.set("push")
-  )
-}
+    $._nav.set("push"),
+  );
+};
 
 /** Handler for `window` `popstate`: clears typing flags and restores the query from the URL. */
 export const popstate = (ns: string, restore: ActionLike | string): Action => {
-  const $ = urlSignals(ns)
-  return Action.seq($._typing.set(false), $._pushed.set(false), restore)
-}
+  const $ = urlSignals(ns);
+  return Action.seq($._typing.set(false), $._pushed.set(false), restore);
+};
 
 /** For a text filter: typing replaces the entry its first change pushed, until the field loses focus. */
 export const typing = (ns: string): { readonly input: Action; readonly blur: Action } => {
-  const $ = urlSignals(ns)
+  const $ = urlSignals(ns);
   return {
     input: $._typing.set(true),
-    blur: Action.seq($._typing.set(false), $._pushed.set(false))
-  }
-}
+    blur: Action.seq($._typing.set(false), $._pushed.set(false)),
+  };
+};

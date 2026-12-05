@@ -29,26 +29,28 @@
  * SQLite, `COALESCE(json_agg(...), '[]'::json)` on Postgres) and constraint
  * error classification to `SqlDialect` (defaulting to `SqliteDialect`).
  */
-import { Effect, Schema } from "effect"
-import { SqlError } from "effect/sql"
-import type { Statement } from "effect/sql"
-import { SqliteDialect, type SqlDialectService } from "./Dialect.ts"
-import type * as Field from "./Field.ts"
+import { Effect, Schema } from "effect";
+import { SqlError } from "effect/sql";
+import type { Statement } from "effect/sql";
+import { SqliteDialect, type SqlDialectService } from "./Dialect.ts";
+import type * as Field from "./Field.ts";
 
-export type Through = Field.Through
+export type Through = Field.Through;
 
 /** The ids of related rows, stored in the join table `through`. */
-export const Ids = <S extends Schema.Top>(id: S, through: Through) => Schema.Array(id).annotate({ through })
+export const Ids = <S extends Schema.Top>(id: S, through: Through) =>
+  Schema.Array(id).annotate({ through });
 
 /** A many-to-many field of a model, as `Field.links` finds it. */
-export type Link = Field.FieldInfo & { readonly through: Through }
+export type Link = Field.FieldInfo & { readonly through: Through };
 
-type Sql = Statement.Constructor
+type Sql = Statement.Constructor;
 
-const compare = (a: unknown, b: unknown) => (a === b ? 0 : (a as number) < (b as number) ? -1 : 1)
+const compare = (a: unknown, b: unknown) => (a === b ? 0 : (a as number) < (b as number) ? -1 : 1);
 
 /** Distinct and sorted: the canonical form of an id list (as `select` reads it). */
-export const canonical = <A>(ids: ReadonlyArray<A>): ReadonlyArray<A> => [...new Set(ids)].sort(compare)
+export const canonical = <A>(ids: ReadonlyArray<A>): ReadonlyArray<A> =>
+  [...new Set(ids)].sort(compare);
 
 /**
  * Correlated JSON array subquery returning the field's ids for each row of
@@ -61,7 +63,7 @@ export const select = (
   link: Link,
   table: string,
   idColumn: string,
-  dialect: SqlDialectService = SqliteDialect
+  dialect: SqlDialectService = SqliteDialect,
 ): Statement.Fragment =>
   dialect.jsonArraySubquery(sql, {
     joinTable: link.through.table,
@@ -69,28 +71,28 @@ export const select = (
     toColumn: link.through.to,
     parentTable: table,
     parentIdColumn: idColumn,
-    alias: link.key
-  })
+    alias: link.key,
+  });
 
 /** Replaces each link's serialized JSON array (or already-parsed Postgres array) with a JS array, in place. */
 export const parse = (
   links: ReadonlyArray<Link>,
   rows: ReadonlyArray<Record<string, unknown>>,
-  dialect: SqlDialectService = SqliteDialect
+  dialect: SqlDialectService = SqliteDialect,
 ) => {
   for (const row of rows) {
     for (const link of links) {
-      row[link.key] = [...dialect.parseJsonArray(row[link.key])]
+      row[link.key] = [...dialect.parseJsonArray(row[link.key])];
     }
   }
-  return rows
-}
+  return rows;
+};
 
 /** `WHERE` clause: rows whose `link` includes `value` (an encoded id). */
 export const has = (sql: Sql, link: Link, idColumn: string, value: unknown): Statement.Fragment => {
-  const { from, to, table } = link.through
-  return sql`${sql(idColumn)} IN (SELECT ${sql(from)} FROM ${sql(table)} WHERE ${sql(to)} = ${value})`
-}
+  const { from, to, table } = link.through;
+  return sql`${sql(idColumn)} IN (SELECT ${sql(from)} FROM ${sql(table)} WHERE ${sql(to)} = ${value})`;
+};
 
 /**
  * A foreign key failure on the join table names the field, so the resource's
@@ -99,15 +101,15 @@ export const has = (sql: Sql, link: Link, idColumn: string, value: unknown): Sta
 const nameField = (link: Link, dialect: SqlDialectService) => (e: SqlError.SqlError) =>
   dialect.isInvalidReference(e)
     ? Effect.fail(
-      new SqlError.SqlError({
-        reason: new SqlError.ConstraintError({
-          cause: e.reason.cause,
-          message: `${e.reason.message ?? "FOREIGN KEY constraint failed"}: ${link.key}`,
-          ...(e.reason.operation === undefined ? {} : { operation: e.reason.operation })
-        })
-      })
-    )
-    : Effect.fail(e)
+        new SqlError.SqlError({
+          reason: new SqlError.ConstraintError({
+            cause: e.reason.cause,
+            message: `${e.reason.message ?? "FOREIGN KEY constraint failed"}: ${link.key}`,
+            ...(e.reason.operation === undefined ? {} : { operation: e.reason.operation }),
+          }),
+        }),
+      )
+    : Effect.fail(e);
 
 /**
  * Makes the join rows of row `id` exactly `ids` (encoded), touching only the
@@ -123,25 +125,30 @@ export const write = (
   known: ReadonlyArray<unknown> | undefined,
   /** More columns for each new join row (the tenant, see `Through.tenant`). */
   extra: Readonly<Record<string, unknown>> = {},
-  dialect: SqlDialectService = SqliteDialect
+  dialect: SqlDialectService = SqliteDialect,
 ) =>
-  Effect.gen(function*() {
-    const { from, to, table } = link.through
-    const wanted = canonical(ids)
-    const current = known !== undefined
-      ? known
-      : (yield* sql<{ id: unknown }>`SELECT ${sql(to)} AS id FROM ${sql(table)} WHERE ${sql(from)} = ${id}`)
-        .map((r) => r.id)
-    const removed = current.filter((v) => !wanted.includes(v))
-    const added = wanted.filter((v) => !current.includes(v))
+  Effect.gen(function* () {
+    const { from, to, table } = link.through;
+    const wanted = canonical(ids);
+    const current =
+      known !== undefined
+        ? known
+        : (yield* sql<{
+            id: unknown;
+          }>`SELECT ${sql(to)} AS id FROM ${sql(table)} WHERE ${sql(from)} = ${id}`).map(
+            (r) => r.id,
+          );
+    const removed = current.filter((v) => !wanted.includes(v));
+    const added = wanted.filter((v) => !current.includes(v));
     if (removed.length > 0) {
-      yield* sql`DELETE FROM ${sql(table)} WHERE ${sql(from)} = ${id} AND ${
-        sql.in(to, removed)
-      }`
+      yield* sql`DELETE FROM ${sql(table)} WHERE ${sql(from)} = ${id} AND ${sql.in(to, removed)}`;
     }
     if (added.length > 0) {
-      yield* sql`INSERT INTO ${sql(table)} ${
-        sql.insert(added.map((v) => ({ ...extra, [from]: id, [to]: v })) as unknown as readonly [Record<string, unknown>, ...Array<Record<string, unknown>>])
-      }`.pipe(Effect.catchTag("SqlError", nameField(link, dialect)))
+      yield* sql`INSERT INTO ${sql(table)} ${sql.insert(
+        added.map((v) => ({ ...extra, [from]: id, [to]: v })) as unknown as readonly [
+          Record<string, unknown>,
+          ...Array<Record<string, unknown>>,
+        ],
+      )}`.pipe(Effect.catchTag("SqlError", nameField(link, dialect)));
     }
-  })
+  });

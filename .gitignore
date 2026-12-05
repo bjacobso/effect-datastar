@@ -1,4 +1,5 @@
 node_modules
+.turbo
 *.db
 *.db-*
 # Build output, per app: the server bundle, and the client bundle + CSS (+ a copy of datastar.js) served from public/

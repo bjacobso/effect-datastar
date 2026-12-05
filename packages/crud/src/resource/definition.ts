@@ -5,11 +5,11 @@
  * `.embed` makes its table a section of another resource's page; `app`
  * assembles them.
  */
-import { Effect } from "effect"
-import type { Reactivity } from "effect/reactivity"
-import type * as Query from "../Query.ts"
-import { build } from "./build.tsx"
-import { resolve } from "./context.ts"
+import { Effect } from "effect";
+import type { Reactivity } from "effect/reactivity";
+import type * as Query from "../Query.ts";
+import { build } from "./build.ts";
+import { resolve } from "./context.ts";
 import type {
   Config,
   Embed,
@@ -27,8 +27,8 @@ import type {
   SectionInput,
   SectionRequires,
   Spec,
-  Target
-} from "./types.ts"
+  Target,
+} from "./types.ts";
 
 export const define = <
   const Name extends string,
@@ -39,14 +39,16 @@ export const define = <
   const TC extends Fields<M> = never,
   T = never,
   L = never,
-  A = never
->(config: Config<Name, M, Id, Sortable, Filters & Record<string, Query.Operator>, TC, T, L, A>) => {
-  type FK = Query.Keys<Filters>
-  type Row = M["Type"]
-  type IdType = M["fields"][Id]["Type"]
-  const ctx = resolve<Name, M, Id, Sortable, Filters, TC, T, L, A>(config)
-  const tenant = config.tenant
-  const layer = ctx.layerWith([])
+  A = never,
+>(
+  config: Config<Name, M, Id, Sortable, Filters & Record<string, Query.Operator>, TC, T, L, A>,
+) => {
+  type FK = Query.Keys<Filters>;
+  type Row = M["Type"];
+  type IdType = M["fields"][Id]["Type"];
+  const ctx = resolve<Name, M, Id, Sortable, Filters, TC, T, L, A>(config);
+  const tenant = config.tenant;
+  const layer = ctx.layerWith([]);
 
   /** What a definition and an assembled resource both expose. */
   const base = {
@@ -67,15 +69,15 @@ export const define = <
     /** Tenant-scoped: the column the server sets and the current tenant's id (e.g. for `Api.make`). */
     tenant: tenant && {
       column: tenant.column,
-      id: Effect.map(Effect.service(tenant.service), (s): M["Type"][TC] => s.id)
+      id: Effect.map(Effect.service(tenant.service), (s): M["Type"][TC] => s.id),
     },
     /** Authorization policy, if configured (e.g. for `Api.make`). */
     authorize: ctx.authorize,
     /** What a relation to this resource checks against the current tenant. */
     reference: ctx.reference,
     /** Type-level only: the tenant service this resource's `Repo` and `Lookup` need. */
-    "~tenant": undefined as T | undefined
-  }
+    "~tenant": undefined as T | undefined,
+  };
 
   /**
    * This resource's table as a section of another resource's detail page, with
@@ -90,10 +92,10 @@ export const define = <
    */
   const embed = <const Lock extends EqKeys<Filters> & FK & keyof Row>(options: {
     /** Signal namespace, DOM id prefix and `?embed=` value. Must differ from every other table on the page. */
-    readonly name: string
-    readonly title: string
-    readonly lock: Lock
-  }): Embed<Name, NonNullable<Row[Lock]>> => ({ _tag: "Embed", target: ctx.name, ...options })
+    readonly name: string;
+    readonly title: string;
+    readonly lock: Lock;
+  }): Embed<Name, NonNullable<Row[Lock]>> => ({ _tag: "Embed", target: ctx.name, ...options });
 
   /**
    * Relations (foreign key -> the resource it references) and detail-page
@@ -102,25 +104,29 @@ export const define = <
   const with_ = <
     const R extends Relations<M> = {},
     const S extends ReadonlyArray<SectionInput<Row, IdType>> = readonly [],
-    const MM extends ManyToManys<M> = {}
+    const MM extends ManyToManys<M> = {},
   >(options: {
-    readonly relations?: R
-    readonly sections?: S
+    readonly relations?: R;
+    readonly sections?: S;
     /**
      * Many-to-many fields -> the resource they point at: `{ tags: Tags }`. The field
      * itself (`ManyToMany.Ids`) says where it is stored; this gives it options, labels
      * (chips) and live updates when the target's rows change. Like a relation, every
      * id written must be a row of the current tenant (`InvalidReference`).
      */
-    readonly manyToMany?: MM
+    readonly manyToMany?: MM;
   }) => {
     // Many-to-many fields are relations too: lookups, `dependsOn`, selects re-sent on
     // change, and references checked against the tenant.
-    const targets = [...Object.entries(options.relations ?? {}), ...Object.entries(options.manyToMany ?? {})]
-      .flatMap(([key, target]) => target === undefined ? [] : [[key, target as Target<never>] as const])
-    const relations = targets.map(([key, target]) => [key, target.Lookup] as const)
-    const references = targets.map(([key, target]) => [key, target.reference] as const)
-    const sections: ReadonlyArray<SectionInput<Row, IdType>> = options.sections ?? []
+    const targets = [
+      ...Object.entries(options.relations ?? {}),
+      ...Object.entries(options.manyToMany ?? {}),
+    ].flatMap(([key, target]) =>
+      target === undefined ? [] : [[key, target as Target<never>] as const],
+    );
+    const relations = targets.map(([key, target]) => [key, target.Lookup] as const);
+    const references = targets.map(([key, target]) => [key, target.reference] as const);
+    const sections: ReadonlyArray<SectionInput<Row, IdType>> = options.sections ?? [];
     const spec: Spec<
       Name,
       RelationNames<R> | RelationNames<MM> | EmbedTargets<S[number]>,
@@ -139,11 +145,11 @@ export const define = <
       name: ctx.name,
       layer: references.length === 0 ? layer : ctx.layerWith(references),
       embeds: sections.flatMap((s) => (typeof s === "function" ? [] : [s])),
-      build: (embeds) => build(ctx, base, relations, sections, embeds)
-    }
-    return spec
-  }
+      build: (embeds) => build(ctx, base, relations, sections, embeds),
+    };
+    return spec;
+  };
 
-  const definition = { ...base, embed, with: with_ }
-  return { ...definition, ...with_({}) }
-}
+  const definition = { ...base, embed, with: with_ };
+  return { ...definition, ...with_({}) };
+};

@@ -2,34 +2,41 @@
   "name": "effect-datastar",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
   "scripts": {
-    "dev": "npm run dev -w @effect-datastar/demo",
-    "dev:board": "npm run dev -w @effect-datastar/board",
-    "start": "npm start -w @effect-datastar/demo",
-    "build": "npm run build -w @effect-datastar/demo",
-    "build:board": "npm run build -w @effect-datastar/board",
-    "serve": "npm run serve -w @effect-datastar/demo",
-    "load": "npm run load -w @effect-datastar/demo --",
-    "typecheck": "tsc --noEmit -p . && npm run typecheck --workspaces --if-present",
+    "dev": "pnpm --filter @effect-datastar/demo dev",
+    "dev:board": "pnpm --filter @effect-datastar/board dev",
+    "start": "pnpm --filter @effect-datastar/demo start",
+    "build": "turbo run build",
+    "build:board": "pnpm --filter @effect-datastar/board build",
+    "build:demo": "pnpm --filter @effect-datastar/demo build",
+    "serve": "pnpm --filter @effect-datastar/demo serve",
+    "load": "pnpm --filter @effect-datastar/demo load --",
+    "typecheck": "tsc --noEmit -p . && turbo run typecheck",
+    "lint": "oxlint --deny-warnings packages apps scripts test",
+    "lint:fix": "oxlint --fix packages apps scripts test",
+    "format": "oxfmt --write packages apps scripts test package.json tsconfig.base.json turbo.json .oxlintrc.json .oxfmtrc.json",
+    "format:check": "oxfmt --check packages apps scripts test package.json tsconfig.base.json turbo.json .oxlintrc.json .oxfmtrc.json",
     "test": "vitest run",
-    "test:e2e": "npm run test:e2e -w @effect-datastar/demo",
-    "test:e2e:board": "npm run test:e2e -w @effect-datastar/board"
+    "test:e2e": "pnpm --filter @effect-datastar/demo test:e2e",
+    "test:e2e:board": "pnpm --filter @effect-datastar/board test:e2e",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "devDependencies": {
-    "@effect/vitest": "^4.1.5",
+    "@effect/vitest": "4.2.0",
     "@stylexjs/unplugin": "0.19.2",
-    "@types/node": "^26.6.6",
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
+    "@types/node": "26.6.11",
+    "effect": "4.2.0",
     "esbuild": "0.28.2",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
     "playwright": "^1.65.1",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vite": "7.3.8",
-    "vitest": "^5.1.1"
-  }
+    "turbo": "2.11.13",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "packageManager": "pnpm@10.20.0"
 }

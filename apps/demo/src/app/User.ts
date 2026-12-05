@@ -1,24 +1,24 @@
-import { Schema } from "effect"
-import { Model } from "effect/schema"
-import * as ManyToMany from "@effect-datastar/crud/ManyToMany.ts"
-import { LocalDate } from "@effect-datastar/crud/Schemas.ts"
-import { OrgId } from "./Org.ts"
-import { TagId } from "./Tag.ts"
-import { TeamId } from "./Team.ts"
+import { Schema } from "effect";
+import { Model } from "effect/schema";
+import * as ManyToMany from "@effect-datastar/crud/ManyToMany.ts";
+import { LocalDate } from "@effect-datastar/crud/Schemas.ts";
+import { OrgId } from "./Org.ts";
+import { TagId } from "./Tag.ts";
+import { TeamId } from "./Team.ts";
 
-export const UserId = Schema.Int.pipe(Schema.brand("UserId"))
-export type UserId = typeof UserId.Type
+export const UserId = Schema.Int.pipe(Schema.brand("UserId"));
+export type UserId = typeof UserId.Type;
 
-export const Role = Schema.Literals(["admin", "member", "guest"])
+export const Role = Schema.Literals(["admin", "member", "guest"]);
 
 const Name = Schema.Trim.check(
   Schema.isMinLength(1, { message: "Name is required" }),
-  Schema.isMaxLength(80, { message: "Name is too long" })
-).annotate({ title: "Name" })
+  Schema.isMaxLength(80, { message: "Name is too long" }),
+).annotate({ title: "Name" });
 
 const Email = Schema.Trim.check(
-  Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, { message: "Enter a valid email" })
-).annotate({ title: "Email", widget: "email" })
+  Schema.isPattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, { message: "Enter a valid email" }),
+).annotate({ title: "Email", widget: "email" });
 
 /**
  * The single source of truth. Everything else (DB variants, JSON create/update
@@ -40,5 +40,10 @@ export class User extends Model.Class<User>("User")({
   startDate: Schema.NullOr(LocalDate).annotate({ title: "Start date" }),
   // Many-to-many: tag ids, stored in `user_tags` (with the organization, which its foreign keys check).
   // A multi-select in the form; chips in the table.
-  tags: ManyToMany.Ids(TagId, { table: "user_tags", from: "userId", to: "tagId", tenant: "orgId" }).annotate({ title: "Tags" })
+  tags: ManyToMany.Ids(TagId, {
+    table: "user_tags",
+    from: "userId",
+    to: "tagId",
+    tenant: "orgId",
+  }).annotate({ title: "Tags" }),
 }) {}

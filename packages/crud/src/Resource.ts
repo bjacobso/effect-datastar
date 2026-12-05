@@ -55,8 +55,8 @@
  * `detail.tsx` (the detail page and live record) and `build.tsx` (all of it,
  * once the relations are known).
  */
-export { app } from "./resource/app.ts"
-export { define } from "./resource/definition.ts"
+export { app } from "./resource/app.ts";
+export { define } from "./resource/definition.ts";
 export type {
   AnySpec,
   Config,
@@ -70,6 +70,6 @@ export type {
   Section,
   ServicesOf,
   Spec,
-  Target
-} from "./resource/types.ts"
-export { ScopeError } from "./resource/types.ts"
+  Target,
+} from "./resource/types.ts";
+export { ScopeError } from "./resource/types.ts";

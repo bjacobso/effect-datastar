@@ -1,6 +1,6 @@
 // From `@dw/ui` (packages/ui/src/shared.ts), unchanged.
-import * as stylex from "@stylexjs/stylex"
-import { color, font, motion, radius, size, space } from "./theme/tokens.stylex.ts"
+import * as stylex from "@stylexjs/stylex";
+import { color, font, motion, radius, size, space } from "./theme/tokens.stylex.ts";
 
 /** Styles shared by several components: focus rings, the text-control box, small text. */
 export const shared = stylex.create({
@@ -74,4 +74,4 @@ export const shared = stylex.create({
     clipPath: "inset(50%)",
     whiteSpace: "nowrap",
   },
-})
+});
