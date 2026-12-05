@@ -55,7 +55,17 @@ const openBoard = async (browser: Browser, url: string): Promise<Tab> => {
 
   await page.goto(url)
   await page.locator("#electric-root[data-electric-connected='true']").waitFor()
+  await page.locator("electric-client[data-leaf='PriorityPicker'][data-leaf-mounted='true']").waitFor()
   return Object.assign(page, { errors })
+}
+
+const pickPriority = async (page: Page, priority: "low" | "med" | "high"): Promise<void> => {
+  const trigger = page.getByRole("combobox", { name: "Priority" })
+  await trigger.click()
+  const option = page.locator(`[data-priority-option='${priority}']`)
+  await option.waitFor()
+  await option.click()
+  await expect.poll(() => trigger.getAttribute("data-priority-value")).toBe(priority)
 }
 
 let server: ChildProcess
@@ -114,7 +124,6 @@ describe("Electric Effect Board E2E", () => {
     try {
       const titleInput = page.getByLabel("Task title")
       const columnSelect = page.getByLabel("Column")
-      const prioritySelect = page.getByLabel("Priority")
       const addButton = page.getByRole("button", { name: "Add Card" })
       const alert = page.locator("p[role='alert']")
 
@@ -124,10 +133,10 @@ describe("Electric Effect Board E2E", () => {
       await expect.poll(() => alert.innerText()).toBe("Card title is required.")
       await expect.poll(() => titleInput.getAttribute("aria-invalid")).toBe("true")
 
-      // 2. Create a card in "In Progress" with high priority
+      // 2. Create a card in "In Progress" with high priority (via hybrid client leaf)
       await titleInput.fill("Ship Electric Effect Playwright E2E")
       await columnSelect.selectOption("doing")
-      await prioritySelect.selectOption("high")
+      await pickPriority(page, "high")
       await addButton.click()
 
       const createdCard = page.locator("[data-column='doing'] article", {
@@ -186,7 +195,7 @@ describe("Electric Effect Board E2E", () => {
       // Create a card in tab 1 -> tab 2 receives live WireFrame diff without reload
       await tab1.getByLabel("Task title").fill("Multi-tab WireHost sync card")
       await tab1.getByLabel("Column").selectOption("todo")
-      await tab1.getByLabel("Priority").selectOption("med")
+      await pickPriority(tab1, "med")
       await tab1.getByRole("button", { name: "Add Card" }).click()
 
       await expect.poll(() =>
@@ -234,6 +243,101 @@ describe("Electric Effect Board E2E", () => {
     } finally {
       await tab1.close()
       await tab2.close()
+    }
+  })
+
+  it("mounts hybrid effect/ui/kit PriorityPicker client leaf with zero server round-trips for open/navigate/close and syncs with server Board", async () => {
+    const page = await openBoard(browser, base)
+    try {
+      const eventRequests: Array<{ readonly event: string; readonly payload: unknown }> = []
+      page.on("request", (req) => {
+        if (req.url().endsWith("/_electric/event") && req.method() === "POST") {
+          try {
+            const body = JSON.parse(req.postData() || "{}") as { event?: string; payload?: unknown }
+            eventRequests.push({ event: body.event ?? "", payload: body.payload })
+          } catch {
+            eventRequests.push({ event: "unknown", payload: null })
+          }
+        }
+      })
+
+      // Keep a reference to the mounted <electric-client> DOM element and its inner mount container
+      // to prove server prop updates do NOT remount the client leaf!
+      await page.evaluate(() => {
+        const el = document.querySelector("electric-client[data-leaf='PriorityPicker']")
+        ;(window as unknown as Record<string, unknown>).__leafHostEl = el
+        ;(window as unknown as Record<string, unknown>).__leafRootEl = el?.querySelector("[data-electric-leaf-root]")
+      })
+
+      const trigger = page.getByRole("combobox", { name: "Priority" })
+      const popup = page.locator(".priority-picker-popup")
+
+      // 1. Open popup -> zero server round-trips
+      await trigger.click()
+      await popup.waitFor({ state: "visible" })
+      await expect.poll(() => trigger.getAttribute("aria-expanded")).toBe("true")
+      expect(eventRequests).toEqual([])
+
+      // 2. Keyboard navigation inside the client effect/ui/kit Select -> zero server round-trips
+      await page.keyboard.press("ArrowDown")
+      await expect.poll(() =>
+        page.locator("[data-priority-option='high']").getAttribute("data-highlighted")
+      ).not.toBeNull()
+      expect(eventRequests).toEqual([])
+
+      if (process.env.ELECTRIC_HYBRID_SCREENSHOT_PATH) {
+        await page.screenshot({ path: process.env.ELECTRIC_HYBRID_SCREENSHOT_PATH, fullPage: true })
+      }
+
+      // 3. Close with Escape -> zero server round-trips
+      await page.keyboard.press("Escape")
+      await popup.waitFor({ state: "hidden" })
+      await expect.poll(() => trigger.getAttribute("aria-expanded")).toBe("false")
+      expect(eventRequests).toEqual([])
+
+      // 4. Open and select "high" -> sends a single "selected" event to server Board
+      await trigger.click()
+      await popup.waitFor({ state: "visible" })
+      await page.locator("[data-priority-option='high']").click()
+      await popup.waitFor({ state: "hidden" })
+
+      await expect.poll(() => eventRequests.length).toBe(1)
+      expect(eventRequests[0]).toEqual({
+        event: "selected",
+        payload: { detail: { _tag: "Selected", value: "high" } }
+      })
+      await expect.poll(() => trigger.getAttribute("data-priority-value")).toBe("high")
+      await expect.poll(() => trigger.innerText()).toContain("High priority")
+
+      // 5. Server-driven prop update (via /_electric/dispatch) updates live client leaf via root.setProps without remounting
+      const sessionId = await page.evaluate(() => {
+        const init = JSON.parse(document.getElementById("__electric_init__")?.textContent || "{}") as {
+          sessionId: string
+        }
+        return init.sessionId
+      })
+      const dispatchRes = await page.request.post(`${base}/_electric/dispatch/${sessionId}`, {
+        data: { _tag: "SetPriority", value: "low" }
+      })
+      expect(dispatchRes.status()).toBe(200)
+
+      await expect.poll(() => trigger.getAttribute("data-priority-value")).toBe("low")
+      await expect.poll(() => trigger.innerText()).toContain("Low priority")
+
+      // Prove the client leaf was NOT remounted across prop updates
+      const sameInstances = await page.evaluate(() => {
+        const w = window as unknown as Record<string, unknown>
+        const el = document.querySelector("electric-client[data-leaf='PriorityPicker']")
+        return (
+          w.__leafHostEl === el &&
+          w.__leafRootEl === el?.querySelector("[data-electric-leaf-root]")
+        )
+      })
+      expect(sameInstances).toBe(true)
+
+      expect(page.errors).toEqual([])
+    } finally {
+      await page.close()
     }
   })
 })

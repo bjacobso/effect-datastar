@@ -13,7 +13,8 @@ import { Effect, Layer, Schema, Stream } from "effect"
 import { Reactivity } from "effect/reactivity"
 import { Command, Component, Head, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { BOARD_KEY, BoardStore, Card, Column, COLUMNS, PRIORITIES, Priority } from "./BoardStore.ts"
+import { BOARD_KEY, BoardStore, Card, Column, COLUMNS, Priority } from "./BoardStore.ts"
+import { PriorityPickerLeaf } from "./PriorityPicker.ts"
 
 const COLUMN_LABEL: Record<Column, string> = {
   todo: "Todo",
@@ -175,7 +176,7 @@ export const Board = Html.component({
       h.header.class("header").children(
         h.div.class("title-group").children(
           h.h1.class("title").children("Electric Effect Board"),
-          h.span.class("pill").children("Server-Hosted effect/ui · WireHost")
+          h.span.class("pill").children("Server-Hosted effect/ui · WireHost + ClientLeaf")
         ),
         h.div.class("filter-bar").children(
           h.input
@@ -214,17 +215,12 @@ export const Board = Html.component({
             .children(
               ...COLUMNS.map((col) => h.option.key(col).attr("value", col).children(COLUMN_LABEL[col]))
             ),
-          h.select
-            .class("select")
-            .attr("name", "priority")
-            .attr("aria-label", "Priority")
-            .value(model.priority)
-            .on("change", ({ value }) =>
-              Schema.is(Priority)(value) ? BoardMsg.SetPriority({ value }) : undefined
-            )
-            .children(
-              ...PRIORITIES.map((p) => h.option.key(p).attr("value", p).children(p))
-            ),
+          PriorityPickerLeaf(h, {
+            value: model.priority,
+            disabled: model.busy
+          })
+            .class("priority-picker-host")
+            .on("selected", ({ value }) => BoardMsg.SetPriority({ value })),
           h.button
             .class("submit")
             .attr("type", "submit")
@@ -331,4 +327,67 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: system
 .card-btn { font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-muted); color: var(--text-muted); cursor: pointer; }
 .card-btn:hover { color: var(--text); }
 .delete-btn { margin-left: auto; color: var(--danger); }
+
+/* Hybrid ClientLeaf: effect/ui/kit Select (PriorityPicker) */
+electric-client.priority-picker-host { display: inline-flex; align-items: center; }
+.priority-picker { position: relative; display: inline-flex; }
+.priority-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+  min-width: 175px;
+}
+.priority-picker-trigger:hover { border-color: var(--accent); }
+.priority-picker-trigger[data-popup-open] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.priority-picker-label { flex: 1; text-align: left; }
+.priority-picker-chevron { color: var(--text-muted); font-size: 12px; }
+.priority-picker-positioner {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  z-index: 50;
+}
+.priority-picker-popup {
+  min-width: 220px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  outline: none;
+}
+.priority-picker-popup-header {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  padding: 4px 8px 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+.priority-picker-list { display: flex; flex-direction: column; gap: 2px; }
+.priority-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+  outline: none;
+}
+.priority-picker-item[data-highlighted] { background: var(--accent-soft); }
+.priority-picker-item[data-selected] { font-weight: 600; }
+.priority-picker-item-text { flex: 1; }
+.priority-picker-check { color: var(--accent); font-weight: 700; }
 `

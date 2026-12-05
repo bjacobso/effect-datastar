@@ -42,14 +42,21 @@ describe("apps/electric-board", () => {
     expect(htmlA).toContain("Electric Effect Board")
     expect(htmlA).toContain("Build server-hosted effect/ui WireHost")
     expect(htmlA).toContain("/_electric/electric.js")
+    expect(htmlA).toContain("/client-leaves.js")
+    expect(htmlA).toContain('<electric-client')
+    expect(htmlA).toContain('data-leaf="PriorityPicker"')
 
     const initA = extractInit(htmlA)
     expect(initA.sessionId).toBeTruthy()
 
-    // 2. Serves the thin browser applier
+    // 2. Serves the thin browser applier and the client leaves bundle
     const jsRes = await app.handler(new Request("http://localhost/_electric/electric.js"))
     expect(jsRes.status).toBe(200)
     expect(await jsRes.text()).toContain("EventSource")
+
+    const leavesRes = await app.handler(new Request("http://localhost/client-leaves.js"))
+    expect(leavesRes.status).toBe(200)
+    expect(await leavesRes.text()).toContain("PriorityPicker")
 
     // 3. Browser tab B loads GET /
     const resB = await app.handler(new Request("http://localhost/"))
