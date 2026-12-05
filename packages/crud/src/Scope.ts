@@ -19,42 +19,43 @@
  * The column is hidden from forms, filters and columns, like an embed's lock,
  * and both compose: an embed of a tenant-scoped resource is bounded by both.
  */
-import type { Context, Effect } from "effect"
+import type { Context, Effect } from "effect";
 
 /** `Resource.define`'s `tenant` option. */
 export interface Tenant<Column extends string, I, V> {
   /** The column that holds the tenant (e.g. `"orgId"`). */
-  readonly column: Column
+  readonly column: Column;
   /** The request-level service whose `id` is the current tenant (e.g. `CurrentOrg`). */
-  readonly service: Context.Key<I, { readonly id: V }>
+  readonly service: Context.Key<I, { readonly id: V }>;
   /**
    * Per-tenant reactivity keys (default `true`): changes in one tenant don't
    * wake another tenant's live views at all. With `false`, they wake them but
    * those views only ever re-query their own tenant's rows.
    */
-  readonly isolateKeys?: boolean | undefined
+  readonly isolateKeys?: boolean | undefined;
 }
 
 /** The current tenant: its id as the model holds it, and encoded for the database. */
 export interface Current {
-  readonly id: unknown
-  readonly encoded: string | number
+  readonly id: unknown;
+  readonly encoded: string | number;
 }
 
 /** A tenant, resolved for `Repo` and `Lookup`. */
 export interface Scope<R> {
-  readonly column: string
-  readonly value: Effect.Effect<Current, never, R>
-  readonly isolateKeys: boolean
+  readonly column: string;
+  readonly value: Effect.Effect<Current, never, R>;
+  readonly isolateKeys: boolean;
 }
 
 /** The reactivity key of `table`'s rows in one tenant, e.g. `users[orgId=1]`. */
-export const key = (table: string, column: string, value: string | number) => `${table}[${column}=${value}]`
+export const key = (table: string, column: string, value: string | number) =>
+  `${table}[${column}=${value}]`;
 
 /** A reference from a column to another resource's ids, checked against the current tenant. */
 export interface ReferenceTarget {
-  readonly table: string
-  readonly idColumn: string
+  readonly table: string;
+  readonly idColumn: string;
   /** The target's tenant column, if it is tenant-scoped (otherwise nothing to check). */
-  readonly tenantColumn: string | undefined
+  readonly tenantColumn: string | undefined;
 }

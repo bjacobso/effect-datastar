@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config"
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
@@ -6,6 +6,6 @@ export default defineConfig({
     // Builds once; the tests spawn the built server (`node dist/server.js`).
     globalSetup: ["test/e2e/setup.ts"],
     testTimeout: 60_000,
-    hookTimeout: 60_000
-  }
-})
+    hookTimeout: 60_000,
+  },
+});

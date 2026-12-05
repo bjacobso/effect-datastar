@@ -1,5 +1,5 @@
 // From `@dw/ui` (packages/ui/src/theme/palette.stylex.ts), unchanged.
-import * as stylex from "@stylexjs/stylex"
+import * as stylex from "@stylexjs/stylex";
 
 // Raw palettes (Radix Colors scales: Slate/Mauve neutrals, Iris accent). Components never read
 // these directly; they read the `--dw-*` variables in tokens.stylex.ts, which a host can override.
@@ -37,7 +37,7 @@ export const light = stylex.defineConsts({
   shadowMd: "0 1px 2px rgb(16 16 24 / 0.04), 0 4px 16px -4px rgb(16 16 24 / 0.07)",
   shadowLg: "0 24px 48px -12px rgb(16 16 24 / 0.22), 0 0 0 1px rgb(16 16 24 / 0.04)",
   scheme: "light",
-})
+});
 
 export const dark = stylex.defineConsts({
   bg: "#0f0f12",
@@ -71,4 +71,4 @@ export const dark = stylex.defineConsts({
   shadowMd: "0 0 0 1px rgb(255 255 255 / 0.02)",
   shadowLg: "0 24px 48px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06)",
   scheme: "dark",
-})
+});

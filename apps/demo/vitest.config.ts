@@ -1,5 +1,5 @@
-import stylex from "@stylexjs/unplugin/vite"
-import { defineConfig } from "vitest/config"
+import stylex from "@stylexjs/unplugin/vite";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   // Compiles StyleX in the code under test: `stylex.create` throws if it runs uncompiled.
@@ -8,6 +8,6 @@ export default defineConfig({
   test: {
     name: "demo",
     include: ["test/**/*.test.{ts,tsx}"],
-    exclude: ["test/e2e/**"]
-  }
-})
+    exclude: ["test/e2e/**"],
+  },
+});

@@ -26,65 +26,65 @@
  * organizations because their keys differ, and the source runs with the
  * tenant of the subscriber that started it.
  */
-import { Cause, Effect, Fiber, Latch, Stream } from "effect"
-import { counters } from "./Metrics.ts"
-import type { DatastarEvent } from "./Datastar.ts"
+import { Cause, Effect, Fiber, Latch, Stream } from "effect";
+import { counters } from "./Metrics.ts";
+import type { DatastarEvent } from "./Datastar.ts";
 
 /** What a shared view computes once for all its subscribers. */
 export interface Source {
   /** Events for subscribers that are up to date. Runs until the last subscriber leaves (or it ends). */
-  readonly deltas: Stream.Stream<ReadonlyArray<DatastarEvent>>
+  readonly deltas: Stream.Stream<ReadonlyArray<DatastarEvent>>;
   /**
    * Events that bring a tab to the current state; `undefined` until there is one.
    * `first`: the tab's first events (e.g. with a signal only a new tab needs).
    */
-  readonly snapshot: (first: boolean) => ReadonlyArray<DatastarEvent> | undefined
+  readonly snapshot: (first: boolean) => ReadonlyArray<DatastarEvent> | undefined;
 }
 
 interface Subscriber {
-  pending: Array<DatastarEvent>
+  pending: Array<DatastarEvent>;
   /** Needs the snapshot (new, or dropped deltas). */
-  stale: boolean
-  readonly wake: Latch.Latch
+  stale: boolean;
+  readonly wake: Latch.Latch;
 }
 
 interface Hub {
-  readonly subscribers: Set<Subscriber>
-  source: Source | undefined
-  fiber: Fiber.Fiber<void> | undefined
+  readonly subscribers: Set<Subscriber>;
+  source: Source | undefined;
+  fiber: Fiber.Fiber<void> | undefined;
   /** The source ended (failed or completed): subscribers drain and end. */
-  ended: boolean
+  ended: boolean;
 }
 
 /** Shared views by key (one registry per kind of view). */
-export type Registry = Map<string, Hub>
-export const registry = (): Registry => new Map()
+export type Registry = Map<string, Hub>;
+export const registry = (): Registry => new Map();
 
 /** Pending deltas a subscriber may hold before it is switched to the snapshot. */
-export const MAX_PENDING = 16
+export const MAX_PENDING = 16;
 
 /** Registry statistics, for tests and metrics. */
 export const stats = (hubs: Registry) => ({
   views: hubs.size,
-  subscribers: [...hubs.values()].reduce((n, hub) => n + hub.subscribers.size, 0)
-})
+  subscribers: [...hubs.values()].reduce((n, hub) => n + hub.subscribers.size, 0),
+});
 
 const wakeAll = (hub: Hub) => {
-  for (const s of hub.subscribers) s.wake.openUnsafe()
-}
+  for (const s of hub.subscribers) s.wake.openUnsafe();
+};
 
 const publish = (hub: Hub, events: ReadonlyArray<DatastarEvent>, maxPending: number) => {
-  if (events.length === 0) return
+  if (events.length === 0) return;
   for (const s of hub.subscribers) {
-    if (s.stale) continue
-    s.pending.push(...events)
+    if (s.stale) continue;
+    s.pending.push(...events);
     if (s.pending.length > maxPending) {
-      s.pending = []
-      s.stale = true
+      s.pending = [];
+      s.stale = true;
     }
-    s.wake.openUnsafe()
+    s.wake.openUnsafe();
   }
-}
+};
 
 /**
  * The shared view for `key`: started with `make` if it isn't running, joined
@@ -96,65 +96,80 @@ export const subscribe = (
   hubs: Registry,
   key: string,
   make: Effect.Effect<Source>,
-  options?: { readonly maxPending?: number | undefined }
+  options?: { readonly maxPending?: number | undefined },
 ): Stream.Stream<ReadonlyArray<DatastarEvent>> =>
-  Stream.unwrap(Effect.gen(function*() {
-    const maxPending = options?.maxPending ?? MAX_PENDING
-    const self: Subscriber = { pending: [], stale: true, wake: Latch.makeUnsafe(false) }
-    return yield* Effect.acquireRelease(
-      Effect.sync(() => {
-        let hub = hubs.get(key)
-        if (hub === undefined || hub.ended) {
-          const created: Hub = { subscribers: new Set(), source: undefined, fiber: undefined, ended: false }
-          hub = created
-          hubs.set(key, created)
-          counters.sharedViews++
-          created.fiber = Effect.runFork(
-            Effect.flatMap(make, (source) => {
-              created.source = source
-              return Stream.runForEach(source.deltas, (events) => Effect.sync(() => publish(created, events, maxPending)))
-            }).pipe(
-              Effect.ensuring(Effect.sync(() => {
-                counters.sharedViews--
-                created.ended = true
-                if (hubs.get(key) === created) hubs.delete(key)
-                wakeAll(created)
-              }))
-            )
-          )
-        }
-        hub.subscribers.add(self)
-        return hub
-      }),
-      (hub) =>
-        Effect.suspend(() => {
-          hub.subscribers.delete(self)
-          if (hub.subscribers.size > 0 || hub.fiber === undefined) return Effect.void
-          if (hubs.get(key) === hub) hubs.delete(key)
-          hub.ended = true
-          return Fiber.interrupt(hub.fiber)
-        })
-    ).pipe(Effect.map((hub) => {
-      let first = true
-      /** The next batch for this subscriber, waiting for one; ends once the source has. */
-      const pull: Effect.Effect<ReadonlyArray<DatastarEvent>, Cause.Done> = Effect.suspend(() => {
-        if (self.stale) {
-          const snapshot = hub.source?.snapshot(first)
-          if (snapshot !== undefined) {
-            self.stale = false
-            self.pending = []
-            first = false
-            return Effect.succeed(snapshot)
+  Stream.unwrap(
+    Effect.gen(function* () {
+      const maxPending = options?.maxPending ?? MAX_PENDING;
+      const self: Subscriber = { pending: [], stale: true, wake: Latch.makeUnsafe(false) };
+      return yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          let hub = hubs.get(key);
+          if (hub === undefined || hub.ended) {
+            const created: Hub = {
+              subscribers: new Set(),
+              source: undefined,
+              fiber: undefined,
+              ended: false,
+            };
+            hub = created;
+            hubs.set(key, created);
+            counters.sharedViews++;
+            created.fiber = Effect.runFork(
+              Effect.flatMap(make, (source) => {
+                created.source = source;
+                return Stream.runForEach(source.deltas, (events) =>
+                  Effect.sync(() => publish(created, events, maxPending)),
+                );
+              }).pipe(
+                Effect.ensuring(
+                  Effect.sync(() => {
+                    counters.sharedViews--;
+                    created.ended = true;
+                    if (hubs.get(key) === created) hubs.delete(key);
+                    wakeAll(created);
+                  }),
+                ),
+              ),
+            );
           }
-        } else if (self.pending.length > 0) {
-          const events = self.pending
-          self.pending = []
-          return Effect.succeed(events)
-        }
-        if (hub.ended) return Cause.done()
-        self.wake.closeUnsafe()
-        return Effect.andThen(self.wake.await, pull)
-      })
-      return Stream.fromEffectRepeat(pull)
-    }))
-  }))
+          hub.subscribers.add(self);
+          return hub;
+        }),
+        (hub) =>
+          Effect.suspend(() => {
+            hub.subscribers.delete(self);
+            if (hub.subscribers.size > 0 || hub.fiber === undefined) return Effect.void;
+            if (hubs.get(key) === hub) hubs.delete(key);
+            hub.ended = true;
+            return Fiber.interrupt(hub.fiber);
+          }),
+      ).pipe(
+        Effect.map((hub) => {
+          let first = true;
+          /** The next batch for this subscriber, waiting for one; ends once the source has. */
+          const pull: Effect.Effect<ReadonlyArray<DatastarEvent>, Cause.Done> = Effect.suspend(
+            () => {
+              if (self.stale) {
+                const snapshot = hub.source?.snapshot(first);
+                if (snapshot !== undefined) {
+                  self.stale = false;
+                  self.pending = [];
+                  first = false;
+                  return Effect.succeed(snapshot);
+                }
+              } else if (self.pending.length > 0) {
+                const events = self.pending;
+                self.pending = [];
+                return Effect.succeed(events);
+              }
+              if (hub.ended) return Cause.done();
+              self.wake.closeUnsafe();
+              return Effect.andThen(self.wake.await, pull);
+            },
+          );
+          return Stream.fromEffectRepeat(pull);
+        }),
+      );
+    }),
+  );

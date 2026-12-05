@@ -8,23 +8,23 @@
  * `Model.DateTimeInsert` and other `DateTime.Utc` fields are recognized too (kind
  * `datetime`): read-only in forms, filterable by date range.
  */
-import { Schema } from "effect"
+import { Schema } from "effect";
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Whether `s` is a real calendar date in `YYYY-MM-DD` form (so not `2026-02-30`). */
 export const isIsoDate = (s: string): boolean => {
-  if (!ISO_DATE.test(s)) return false
-  const [y, m, d] = s.split("-").map(Number) as [number, number, number]
-  const date = new Date(Date.UTC(y, m - 1, d))
-  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
-}
+  if (!ISO_DATE.test(s)) return false;
+  const [y, m, d] = s.split("-").map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+};
 
 /** The day after an ISO date (`2026-02-28` -> `2026-03-01`). */
 export const nextDay = (s: string): string => {
-  const [y, m, d] = s.split("-").map(Number) as [number, number, number]
-  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
-}
+  const [y, m, d] = s.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+};
 
 /**
  * A calendar date without a time or zone, as an ISO `YYYY-MM-DD` string. It
@@ -33,11 +33,13 @@ export const nextDay = (s: string): string => {
  * date` string in the OpenAPI document.
  */
 export const LocalDate = Schema.String.check(
-  Schema.makeFilter((s: string) => isIsoDate(s), { message: "Enter a valid date" })
-).pipe(Schema.brand("LocalDate")).annotate({ format: "date", expected: "a date (YYYY-MM-DD)" })
-export type LocalDate = typeof LocalDate.Type
+  Schema.makeFilter((s: string) => isIsoDate(s), { message: "Enter a valid date" }),
+)
+  .pipe(Schema.brand("LocalDate"))
+  .annotate({ format: "date", expected: "a date (YYYY-MM-DD)" });
+export type LocalDate = typeof LocalDate.Type;
 
 /** A `#rrggbb` color, edited with a color input. */
 export const Color = Schema.String.check(
-  Schema.isPattern(/^#[0-9a-fA-F]{6}$/, { message: "Pick a color" })
-).annotate({ widget: "color", expected: "a #rrggbb color" })
+  Schema.isPattern(/^#[0-9a-fA-F]{6}$/, { message: "Pick a color" }),
+).annotate({ widget: "color", expected: "a #rrggbb color" });
