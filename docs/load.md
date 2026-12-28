@@ -30,7 +30,8 @@ was needed.
 
 ## The harness
 
-`scripts/load/` (run with Node's type stripping, no build step):
+`examples/demo/scripts/load/` (run with Node's type stripping, no build step; `.load/` and
+`dist/` below are in `examples/demo/`):
 
 - `run.ts`: the coordinator, an Effect program. It seeds `.load/template.db` once
   (`SEED=load`), starts one or two servers (`node dist/server.js`, `METRICS=1`) on a
@@ -38,12 +39,12 @@ was needed.
   writes `.load/results/<label>.json`.
 - `clients.ts`: worker threads holding the tabs. Each tab is a plain `node:http`
   request, `GET <path>?datastar=<signals>` with `datastar-request: true` and the
-  session cookie, exactly as `test/support.ts` and Datastar do. It parses the SSE
+  session cookie, exactly as `examples/demo/test/support.ts` and Datastar do. It parses the SSE
   events and keeps the row ids on its page.
 - `table.ts`, `profile.ts`: markdown tables of results, and a summary of a
   `--cpu-prof` profile.
 
-**Data** (`SEED=load`, `src/app/Db.ts`): the demo data plus 10 organizations
+**Data** (`SEED=load`, `examples/demo/src/app/Db.ts`): the demo data plus 10 organizations
 (`Load 1`..`Load 10`), each with 5,000 users, 10 teams, 8 tags and 50 sign-ins
 (`load<org>-<k>@load.test`, password `load-password`). Tabs reuse a session per
 account.
@@ -62,7 +63,7 @@ to 5 users (10%, `POST /users/bulk/update`, the Datastar action), and rename a t
 
 **What is measured**
 
-- Server (`GET /_metrics`, only with `METRICS=1`, `src/metrics/Metrics.ts`): RSS and
+- Server (`GET /_metrics`, only with `METRICS=1`, `src/Metrics.ts`): RSS and
   heap, CPU (user + system: over 100% means the kernel's socket work on other cores),
   event-loop delay (`monitorEventLoopDelay`), SQL statements and the time spent in
   them, React renders and their time, open SSE streams, bytes and events sent,
@@ -85,17 +86,17 @@ to 5 users (10%, `POST /users/bulk/update`, the Datastar action), and rename a t
 **Running it**
 
 ```sh
-npm run build
-npm run load -- --streams 1000 --rate 5 --duration 20                 # steady writes
-npm run load -- --streams 1000 --rate 50 --duration 20
-npm run load -- --scenario burst --streams 1000 --burst 500           # 500 writes, 50 in flight
-npm run load -- --scenario burst --streams 1000 --burst 500 --write-orgs 1   # all in one organization
-npm run load -- --scenario slow --streams 5000 --slow 0.05 --rate 20 --duration 60
-npm run load -- --servers 2 --streams 2000 --rate 50                  # two processes, one database
-npm run load -- --scenario storm --streams 5000 --rate 5 --duration 40 [--jitter]
-node scripts/load/table.ts 'final-*'                                  # a results table
-npm run load -- --streams 10000 --rate 50 --duration 15 --profile     # + node --cpu-prof
-node scripts/load/profile.ts .load/prof/*.cpuprofile
+pnpm build:demo
+pnpm load --streams 1000 --rate 5 --duration 20                 # steady writes
+pnpm load --streams 1000 --rate 50 --duration 20
+pnpm load --scenario burst --streams 1000 --burst 500           # 500 writes, 50 in flight
+pnpm load --scenario burst --streams 1000 --burst 500 --write-orgs 1   # all in one organization
+pnpm load --scenario slow --streams 5000 --slow 0.05 --rate 20 --duration 60
+pnpm load --servers 2 --streams 2000 --rate 50                  # two processes, one database
+pnpm load --scenario storm --streams 5000 --rate 5 --duration 40 [--jitter]
+node examples/demo/scripts/load/table.ts 'final-*'            # a results table
+pnpm load --streams 10000 --rate 50 --duration 15 --profile     # + node --cpu-prof
+node examples/demo/scripts/load/profile.ts examples/demo/.load/prof/*.cpuprofile
 ```
 
 Other options: `--server <bundle>` (compare builds: copy `dist/` aside), `--port`
@@ -105,7 +106,7 @@ Other options: `--server <bundle>` (compare builds: copy `dist/` aside), `--port
 
 ## Results before
 
-The repository as it was, served as `npm run serve` served it (React in development
+The repository as it was, served as `pnpm serve` served it (React in development
 mode, see fix 1):
 
 | run | streams | writes/s | TTFE p50/p99 ms | latency p50/p95/p99/max ms | missed | leaks | CPU % | ELD p99 ms | RSS MB (open/peak) | heap KB/stream | SQL/write | renders/write | KB sent/write |
@@ -143,12 +144,12 @@ Each is one commit; the before/after numbers are from the same harness scenario
 
 (writes/s: sustained at 5/s and 50/s offered. Latency, CPU, ELD and the rest: at 5/s.)
 
-**1. Serve with `NODE_ENV=production`** (`package.json`). `npm run serve` ran React's
+**1. Serve with `NODE_ENV=production`** (`package.json`). `pnpm serve` ran React's
 development build: every render validated props and built dev-only element metadata.
 Rendering was the largest single cost. Throughput doubled (2.7 → 5 writes/s at 1k
 tabs), latency p50 fell from 488 to 176 ms, the burst from 145 to 44 s.
 
-**2. A live record wakes only for its own row** (`Resource.tsx`). The detail page's
+**2. A live record wakes only for its own row** (`src/crud/resource/detail.ts`). The detail page's
 stream listened on the table's key, so *every* write in the organization re-read
 the record and both lookups and re-rendered it, for every open detail page. It now
 listens on the row's record key (`users[orgId=1]:42`, which the repo invalidates
@@ -157,7 +158,7 @@ sends nothing if the render didn't change. SQL per write 120 → 80, renders 79 
 (The server was still saturated, so latency didn't improve yet.)
 
 **3. Share live tables between tabs that show the same query**
-(`src/datastar/Shared.ts`, `Resource.tsx`). This was the big one. Each tab ran its own
+(`src/Shared.ts`, `src/crud/resource/live.ts`). This was the big one. Each tab ran its own
 page query, COUNT and render; on an insert every tab of the organization did, though
 most of them showed the same thing (35% of tabs are an organization's default list).
 Now identical views share one *source*, keyed by tenant, embed lock and query:
@@ -170,21 +171,21 @@ Now identical views share one *source*, keyed by tenant, embed lock and query:
 - Each event is encoded to bytes once (a `WeakMap` in `Datastar.respond`), and a batch
   of events is one socket write.
 - **Tenant isolation**: the key contains the organization, so two organizations with
-  the same query have two sources (`test/shared.test.ts` checks it, and that a Globex
+  the same query have two sources (`examples/demo/test/shared.test.ts` checks it, and that a Globex
   write never reaches an Acme tab). No run had a cross-organization leak.
 
 1k tabs at 5 writes/s: p50/p99 239/2216 → 8/134 ms, CPU 78 → 27%, renders per write
 60 → 16, heap per stream 186 → 72 KB. At 50/s offered: 5.8 → 23.4 sustained. Burst:
 43 → 9.7 s.
 
-**4. Index list queries by organization and sort column** (`Db.ts`, migration
+**4. Index list queries by organization and sort column** (`examples/demo/src/app/Db.ts`, migration
 `0006_list_indexes`). Every list query is `WHERE orgId = ? ORDER BY <column>`. With
 only `users(orgId)` SQLite read an organization's 5,000 rows and sorted them for every
 page, about 1 ms; with `(orgId, column)` it reads the page, 0.02 ms. Live views re-run
 it on every insert and delete. SQL time at 5 writes/s 88 → 30 ms/s; 1k tabs now sustain
 50 writes/s (23.4 before) at p50/p99 12/278 ms; the burst 9.7 → 5.4 s.
 
-**5. Share live records, bound what a stalled tab holds** (`Resource.tsx`). The
+**5. Share live records, bound what a stalled tab holds** (`src/crud/resource/detail.ts`). The
 record stream used `Reactivity.stream`, whose result queue is unbounded: a tab that
 stopped reading kept every version of the record. Records now go through `Shared`
 too: one read and render per change for all tabs of a record, and a stalled tab
@@ -193,7 +194,7 @@ practice this was not yet a leak (since fix 2 a stalled record only grows on cha
 to its own row): 300 tabs, 143 stalled, 10 writes/s for 90 s left heap after GC at
 98 → 104 MB with and without it. It closes the hole rather than fixing a measured one.
 
-**6. Send only what a re-query changed** (`Resource.tsx`, `components.tsx`). A re-query
+**6. Send only what a re-query changed** (`src/crud/resource/live.ts`). A re-query
 re-sent the whole table (~20 KB) to every tab even when it rendered the same (an insert
 the filter excludes) or only the total changed (an insert that sorts onto another page).
 The source now compares the render with the last one and sends nothing, just the
@@ -301,7 +302,7 @@ own distinct views, but the fan-out is split.
 
 `--scenario storm`: after writes are running, every tab drops its connection (a TCP
 reset, as when a browser is killed) and all reconnect at once. Failed connects are
-retried as Datastar does (1 s, doubling, at most 30 s, 10 retries: `public/datastar.js`,
+retried as Datastar does (1 s, doubling, at most 30 s, 10 retries: `client/datastar.js`,
 which has no jitter).
 
 | | 5k tabs | 10k tabs |

@@ -1,27 +1,287 @@
 {
   "name": "effect-datastar",
-  "private": true,
+  "version": "0.0.0",
+  "description": "Effect-native Datastar: a typed expression and view DSL, SSE live views, cross-process reactivity, UI components and schema-driven CRUD resources",
+  "keywords": [
+    "crud",
+    "datastar",
+    "effect",
+    "effect-ui",
+    "hypermedia",
+    "live-ui",
+    "realtime",
+    "sse",
+    "ssr",
+    "typescript"
+  ],
+  "homepage": "https://github.com/bjacobso/effect-datastar#readme",
+  "bugs": {
+    "url": "https://github.com/bjacobso/effect-datastar/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bjacobso/effect-datastar.git"
+  },
+  "files": [
+    "dist",
+    "client",
+    "LICENSE",
+    "README.md"
+  ],
   "type": "module",
+  "sideEffects": [
+    "**/ui/islands/client.*",
+    "**/*.stylex.*",
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./AppBuild": {
+      "types": "./dist/AppBuild.d.ts",
+      "import": "./dist/AppBuild.js"
+    },
+    "./Attrs": {
+      "types": "./dist/Attrs.d.ts",
+      "import": "./dist/Attrs.js"
+    },
+    "./Datastar": {
+      "types": "./dist/Datastar.d.ts",
+      "import": "./dist/Datastar.js"
+    },
+    "./Endpoint": {
+      "types": "./dist/Endpoint.d.ts",
+      "import": "./dist/Endpoint.js"
+    },
+    "./Expr": {
+      "types": "./dist/Expr.d.ts",
+      "import": "./dist/Expr.js"
+    },
+    "./Flash": {
+      "types": "./dist/Flash.d.ts",
+      "import": "./dist/Flash.js"
+    },
+    "./Metrics": {
+      "types": "./dist/Metrics.d.ts",
+      "import": "./dist/Metrics.js"
+    },
+    "./Shared": {
+      "types": "./dist/Shared.d.ts",
+      "import": "./dist/Shared.js"
+    },
+    "./Slot": {
+      "types": "./dist/Slot.d.ts",
+      "import": "./dist/Slot.js"
+    },
+    "./View": {
+      "types": "./dist/View.d.ts",
+      "import": "./dist/View.js"
+    },
+    "./reactivity": {
+      "types": "./dist/reactivity/index.d.ts",
+      "import": "./dist/reactivity/index.js"
+    },
+    "./reactivity/Broadcast": {
+      "types": "./dist/reactivity/Broadcast.d.ts",
+      "import": "./dist/reactivity/Broadcast.js"
+    },
+    "./reactivity/DistributedReactivity": {
+      "types": "./dist/reactivity/DistributedReactivity.d.ts",
+      "import": "./dist/reactivity/DistributedReactivity.js"
+    },
+    "./reactivity/Payload": {
+      "types": "./dist/reactivity/Payload.d.ts",
+      "import": "./dist/reactivity/Payload.js"
+    },
+    "./reactivity/PostgresBroadcast": {
+      "types": "./dist/reactivity/PostgresBroadcast.d.ts",
+      "import": "./dist/reactivity/PostgresBroadcast.js"
+    },
+    "./reactivity/SqliteBroadcast": {
+      "types": "./dist/reactivity/SqliteBroadcast.d.ts",
+      "import": "./dist/reactivity/SqliteBroadcast.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui/index.js"
+    },
+    "./ui/Button": {
+      "types": "./dist/ui/Button.d.ts",
+      "import": "./dist/ui/Button.js"
+    },
+    "./ui/Display": {
+      "types": "./dist/ui/Display.d.ts",
+      "import": "./dist/ui/Display.js"
+    },
+    "./ui/Form": {
+      "types": "./dist/ui/Form.d.ts",
+      "import": "./dist/ui/Form.js"
+    },
+    "./ui/Html": {
+      "types": "./dist/ui/Html.d.ts",
+      "import": "./dist/ui/Html.js"
+    },
+    "./ui/Icons": {
+      "types": "./dist/ui/Icons.d.ts",
+      "import": "./dist/ui/Icons.js"
+    },
+    "./ui/Menu": {
+      "types": "./dist/ui/Menu.d.ts",
+      "import": "./dist/ui/Menu.js"
+    },
+    "./ui/Overlay": {
+      "types": "./dist/ui/Overlay.d.ts",
+      "import": "./dist/ui/Overlay.js"
+    },
+    "./ui/Shared": {
+      "types": "./dist/ui/Shared.d.ts",
+      "import": "./dist/ui/Shared.js"
+    },
+    "./ui/Slot": {
+      "types": "./dist/ui/Slot.d.ts",
+      "import": "./dist/ui/Slot.js"
+    },
+    "./ui/Sx": {
+      "types": "./dist/ui/Sx.d.ts",
+      "import": "./dist/ui/Sx.js"
+    },
+    "./crud": {
+      "types": "./dist/crud/index.d.ts",
+      "import": "./dist/crud/index.js"
+    },
+    "./crud/Api": {
+      "types": "./dist/crud/Api.d.ts",
+      "import": "./dist/crud/Api.js"
+    },
+    "./crud/Bulk": {
+      "types": "./dist/crud/Bulk.d.ts",
+      "import": "./dist/crud/Bulk.js"
+    },
+    "./crud/Components": {
+      "types": "./dist/crud/Components.d.ts",
+      "import": "./dist/crud/Components.js"
+    },
+    "./crud/Dialect": {
+      "types": "./dist/crud/Dialect.d.ts",
+      "import": "./dist/crud/Dialect.js"
+    },
+    "./crud/Feedback": {
+      "types": "./dist/crud/Feedback.d.ts",
+      "import": "./dist/crud/Feedback.js"
+    },
+    "./crud/Field": {
+      "types": "./dist/crud/Field.d.ts",
+      "import": "./dist/crud/Field.js"
+    },
+    "./crud/Form": {
+      "types": "./dist/crud/Form.d.ts",
+      "import": "./dist/crud/Form.js"
+    },
+    "./crud/Lookup": {
+      "types": "./dist/crud/Lookup.d.ts",
+      "import": "./dist/crud/Lookup.js"
+    },
+    "./crud/ManyToMany": {
+      "types": "./dist/crud/ManyToMany.d.ts",
+      "import": "./dist/crud/ManyToMany.js"
+    },
+    "./crud/Policy": {
+      "types": "./dist/crud/Policy.d.ts",
+      "import": "./dist/crud/Policy.js"
+    },
+    "./crud/Query": {
+      "types": "./dist/crud/Query.d.ts",
+      "import": "./dist/crud/Query.js"
+    },
+    "./crud/Repo": {
+      "types": "./dist/crud/Repo.d.ts",
+      "import": "./dist/crud/Repo.js"
+    },
+    "./crud/Resource": {
+      "types": "./dist/crud/Resource.d.ts",
+      "import": "./dist/crud/Resource.js"
+    },
+    "./crud/Schemas": {
+      "types": "./dist/crud/Schemas.d.ts",
+      "import": "./dist/crud/Schemas.js"
+    },
+    "./crud/Scope": {
+      "types": "./dist/crud/Scope.d.ts",
+      "import": "./dist/crud/Scope.js"
+    },
+    "./crud/UrlState": {
+      "types": "./dist/crud/UrlState.d.ts",
+      "import": "./dist/crud/UrlState.js"
+    },
+    "./ui/islands/Island": {
+      "types": "./dist/ui/islands/Island.d.ts",
+      "import": "./dist/ui/islands/Island.js"
+    },
+    "./ui/islands/islands": {
+      "types": "./dist/ui/islands/islands.d.ts",
+      "import": "./dist/ui/islands/islands.js"
+    },
+    "./ui/islands/client": {
+      "types": "./dist/ui/islands/client.d.ts",
+      "import": "./dist/ui/islands/client.js"
+    },
+    "./ui/theme/themes": {
+      "types": "./dist/ui/theme/themes.d.ts",
+      "import": "./dist/ui/theme/themes.js"
+    },
+    "./ui/theme/tokens.stylex": {
+      "types": "./dist/ui/theme/tokens.stylex.d.ts",
+      "import": "./dist/ui/theme/tokens.stylex.js"
+    },
+    "./ui/theme/palette.stylex": {
+      "types": "./dist/ui/theme/palette.stylex.d.ts",
+      "import": "./dist/ui/theme/palette.stylex.js"
+    },
+    "./ui/theme/global.css": "./dist/ui/theme/global.css",
+    "./client/datastar.js": "./client/datastar.js",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
-    "dev": "pnpm --filter @effect-datastar/demo dev",
-    "dev:board": "pnpm --filter @effect-datastar/board dev",
-    "start": "pnpm --filter @effect-datastar/demo start",
-    "build": "turbo run build",
-    "build:board": "pnpm --filter @effect-datastar/board build",
-    "build:demo": "pnpm --filter @effect-datastar/demo build",
-    "serve": "pnpm --filter @effect-datastar/demo serve",
-    "load": "pnpm --filter @effect-datastar/demo load --",
-    "typecheck": "tsc --noEmit -p . && turbo run typecheck",
-    "lint": "oxlint --deny-warnings packages apps scripts test",
-    "lint:fix": "oxlint --fix packages apps scripts test",
-    "format": "oxfmt --write packages apps scripts test package.json tsconfig.base.json turbo.json .oxlintrc.json .oxfmtrc.json",
-    "format:check": "oxfmt --check packages apps scripts test package.json tsconfig.base.json turbo.json .oxlintrc.json .oxfmtrc.json",
+    "build": "tsdown",
+    "exports": "node scripts/exports.mjs",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "pnpm --filter @effect-datastar/demo test:e2e",
-    "test:e2e:board": "pnpm --filter @effect-datastar/board test:e2e",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:e2e:demo": "vitest run --config vitest.e2e.config.ts --project demo",
+    "test:e2e:board": "vitest run --config vitest.e2e.config.ts --project board",
+    "format": "oxfmt --write src test examples scripts package.json tsconfig.json tsconfig.build.json tsdown.config.ts vitest.config.ts vitest.e2e.config.ts turbo.json .oxlintrc.json .oxfmtrc.json .github",
+    "format:check": "oxfmt --check src test examples scripts package.json tsconfig.json tsconfig.build.json tsdown.config.ts vitest.config.ts vitest.e2e.config.ts turbo.json .oxlintrc.json .oxfmtrc.json .github",
+    "lint": "oxlint --deny-warnings src test examples scripts",
+    "lint:fix": "pnpm lint --fix",
+    "check": "turbo run typecheck lint format:check test",
+    "prepublishOnly": "pnpm check",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm build && changeset publish",
+    "dev": "tsx examples/demo/scripts/build.ts --watch",
+    "dev:board": "tsx examples/board/scripts/build.ts --watch",
+    "build:demo": "tsx examples/demo/scripts/build.ts",
+    "build:board": "tsx examples/board/scripts/build.ts",
+    "start": "pnpm build:demo && pnpm serve",
+    "serve": "cd examples/demo && NODE_ENV=production node --enable-source-maps dist/server.js",
+    "load": "cd examples/demo && node scripts/load/run.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/allura": "^5.3.0",
+    "@stylexjs/stylex": "0.19.2"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.1.0",
+    "@effect/platform-node": "4.2.0",
+    "@effect/sql-sqlite-node": "4.2.0",
     "@effect/vitest": "4.2.0",
     "@stylexjs/unplugin": "0.19.2",
     "@types/node": "26.6.11",
@@ -30,13 +290,28 @@
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "playwright": "^1.65.1",
+    "rolldown": "^1.4.0",
+    "tsdown": "0.23.8",
     "tsx": "^4.23.15",
     "turbo": "2.11.13",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
+  "peerDependencies": {
+    "@stylexjs/unplugin": "^0.19.2",
+    "effect": "^4.2.0",
+    "esbuild": ">=0.25.0"
+  },
+  "peerDependenciesMeta": {
+    "@stylexjs/unplugin": {
+      "optional": true
+    },
+    "esbuild": {
+      "optional": true
+    }
+  },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "packageManager": "pnpm@10.20.0"
 }

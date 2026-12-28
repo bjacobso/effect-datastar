@@ -1,12 +1,13 @@
-import { defineConfig } from "vitest/config"
+import stylex from "@stylexjs/unplugin/vite";
+import { defineConfig } from "vitest/config";
 
-/** Every package's and app's unit tests (`npm test`). Browser tests: `npm run test:e2e`. */
+/** Unit and in-process HTTP tests for the library and the examples. Browser tests: `pnpm test:e2e`. */
 export default defineConfig({
+  // Compiles StyleX in the code under test: `stylex.create` throws if it runs uncompiled.
+  // Only class names matter here; the CSS comes from an app build.
+  plugins: [stylex({ devMode: "css-only" })],
   test: {
-    projects: [
-      "packages/*/vitest.config.ts",
-      "apps/*/vitest.config.ts",
-      { test: { name: "repo", include: ["test/**/*.test.ts"] } }
-    ]
-  }
-})
+    include: ["test/**/*.test.ts", "examples/*/test/**/*.test.ts"],
+    exclude: ["examples/*/test/e2e/**"],
+  },
+});
