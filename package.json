@@ -68,6 +68,10 @@
       "types": "./dist/Metrics.d.ts",
       "import": "./dist/Metrics.js"
     },
+    "./NodeMetrics": {
+      "types": "./dist/NodeMetrics.d.ts",
+      "import": "./dist/NodeMetrics.js"
+    },
     "./Shared": {
       "types": "./dist/Shared.d.ts",
       "import": "./dist/Shared.js"
@@ -311,7 +315,7 @@
     }
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.12.0"
   },
   "packageManager": "pnpm@10.20.0"
 }

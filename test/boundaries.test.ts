@@ -13,6 +13,9 @@
  * `src/AppBuild.ts` is build tooling: it only names the browser entry and stylesheet as
  * files, so it is checked like `core`. Nothing under `src/` may import from `examples/`
  * or `test/`, and `package.json`'s `exports` must match `scripts/exports.mjs`.
+ *
+ * Node itself is confined to `src/Node*.ts` (today `NodeMetrics`), which no other module
+ * imports: everything else reaches the platform through Effect's services.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -110,6 +113,13 @@ describe("package layering", () => {
     expect(violations).toEqual([]);
   });
 
+  it("nothing imports a Node* module", () => {
+    const violations = relativeImports()
+      .filter(({ target }) => /^Node[A-Z]/.test(path.relative(SRC, target)))
+      .map(({ file, specifier }) => `${show(file)} imports ${specifier}`);
+    expect(violations).toEqual([]);
+  });
+
   it("src/ never names the package itself or the examples", () => {
     const violations = collectSourceFiles(SRC).flatMap((file) =>
       extractImportSpecifiers(readFileSync(file, "utf8"))
@@ -119,6 +129,26 @@ describe("package layering", () => {
         )
         .map((specifier) => `${show(file)} imports ${specifier}`),
     );
+    expect(violations).toEqual([]);
+  });
+
+  it("only src/Node*.ts touches Node: no node: imports, process or Buffer elsewhere", () => {
+    const violations = collectSourceFiles(SRC)
+      .filter((file) => !/^Node[A-Z]/.test(path.relative(SRC, file)))
+      .flatMap((file) => {
+        const source = readFileSync(file, "utf8");
+        const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+        const imports = extractImportSpecifiers(source).filter((specifier) =>
+          specifier.startsWith("node:"),
+        );
+        // `process.env.NODE_ENV` is a bundler define, not a Node API.
+        const globals = [
+          ...code
+            .replaceAll("process.env.NODE_ENV", "")
+            .matchAll(/\b(?:process\.|Buffer\b|__dirname\b)/g),
+        ].map((match) => match[0]);
+        return [...imports, ...globals].map((found) => `${show(file)} uses ${found}`);
+      });
     expect(violations).toEqual([]);
   });
 

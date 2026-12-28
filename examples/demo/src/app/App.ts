@@ -3,7 +3,7 @@
  */
 import { Config, type Duration, Effect, Layer } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse, HttpStaticServer } from "effect/http";
-import * as Metrics from "../../../../src/Metrics.ts";
+import * as NodeMetrics from "../../../../src/NodeMetrics.ts";
 import * as DistributedReactivity from "../../../../src/reactivity/DistributedReactivity.ts";
 import * as SqliteBroadcast from "../../../../src/reactivity/SqliteBroadcast.ts";
 import { Sessions } from "../auth/Auth.ts";
@@ -22,14 +22,14 @@ const MetricsRoutes: Layer.Layer<never, never, HttpRouter.HttpRouter> = Layer.un
   Effect.gen(function* () {
     const enabled = yield* Config.Boolean("METRICS").pipe(Config.withDefault(false));
     if (!enabled) return Layer.empty as Layer.Layer<never, never, HttpRouter.HttpRouter>;
-    Metrics.install();
+    NodeMetrics.install();
     return HttpRouter.add(
       "GET",
       "/_metrics",
       Effect.map(HttpServerRequest.HttpServerRequest, (request) => {
         const gc = (globalThis as { gc?: () => void }).gc;
         if (request.url.includes("gc=1") && gc) gc();
-        return HttpServerResponse.jsonUnsafe(Metrics.snapshot());
+        return HttpServerResponse.jsonUnsafe(NodeMetrics.snapshot());
       }),
     );
   }).pipe(Effect.orDie),

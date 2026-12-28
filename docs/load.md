@@ -63,7 +63,7 @@ to 5 users (10%, `POST /users/bulk/update`, the Datastar action), and rename a t
 
 **What is measured**
 
-- Server (`GET /_metrics`, only with `METRICS=1`, `src/Metrics.ts`): RSS and
+- Server (`GET /_metrics`, only with `METRICS=1`, `src/NodeMetrics.ts`): RSS and
   heap, CPU (user + system: over 100% means the kernel's socket work on other cores),
   event-loop delay (`monitorEventLoopDelay`), SQL statements and the time spent in
   them, React renders and their time, open SSE streams, bytes and events sent,

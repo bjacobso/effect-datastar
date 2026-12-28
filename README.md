@@ -32,10 +32,14 @@ import * as SqliteBroadcast from "effect-datastar/reactivity/SqliteBroadcast"
 `ui` and `crud` are styled with StyleX, which the consuming app's build must compile
 (`stylex.create` throws if it runs uncompiled). `effect-datastar/AppBuild` does that; it needs
 the optional peer dependencies `esbuild` and `@stylexjs/unplugin` (and an app that calls
-`stylex.create` itself also installs `@stylexjs/stylex`):
+`stylex.create` itself also installs `@stylexjs/stylex`). It reads and writes files and
+starts the server through Effect's `FileSystem`, `Path` and `ChildProcessSpawner` services, so
+the script provides the platform:
 
 ```ts
 // scripts/build.ts: builds once, or rebuilds and restarts the server with --watch
+import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { Effect } from "effect"
 import { fileURLToPath } from "node:url"
 import { createAppBuild } from "effect-datastar/AppBuild"
 
@@ -43,8 +47,14 @@ const app = createAppBuild({
   root: fileURLToPath(new URL("..", import.meta.url)),
   serverEntry: "src/main.ts"
 })
-await app.runFromCli(import.meta.url)
+NodeRuntime.runMain(
+  app.runFromCli(import.meta.url, process.argv).pipe(Effect.provide(NodeServices.layer))
+)
 ```
+
+The library imports nothing from Node except in `effect-datastar/NodeMetrics` (load-test
+probes: `node:sqlite` statement timing, event-loop delay, memory and CPU), which is not part
+of the `effect-datastar` barrel. `test/boundaries.test.ts` enforces that.
 
 ## Develop
 
@@ -66,7 +76,7 @@ pnpm changeset      # describe a change for the next release
 pnpm load --streams 1000 --rate 5   # load test of live views (after pnpm build:demo), see docs/load.md
 ```
 
-The library supports Node 22.13+ (the core imports `node:sqlite`). The examples are built for Node 24 and use `node:sqlite`. For the browser tests, run `pnpm exec playwright install chromium` once.
+The library supports Node 22.12+. The examples are built for Node 24 and use `node:sqlite`. For the browser tests, run `pnpm exec playwright install chromium` once.
 
 Demo accounts (seeded), all with the password `demo-password`:
 
@@ -448,8 +458,9 @@ One package. `src/` has four areas, and `test/boundaries.test.ts` (run by `pnpm 
   - `Slot.ts`: Layer 3 — renderer-agnostic `Slot.make` and `Slot.keyed`
   - `View.ts`: Layer 4 — `View.make`, `View.action`, `View.live`
   - `Endpoint.ts`: route plus typed client action (`remove.call({ id })` produces `@delete('/users/3')`)
-  - `Flash.ts`, `Shared.ts`, `Metrics.ts`
-  - `AppBuild.ts`: esbuild + StyleX + islands + `datastar.js` app build helper (`createAppBuild`)
+  - `Flash.ts`, `Shared.ts`, `Metrics.ts` (platform-neutral counters)
+  - `NodeMetrics.ts`: the only module that imports Node (`install`, `snapshot` for `GET /_metrics`)
+  - `AppBuild.ts`: esbuild + StyleX + islands + `datastar.js` app build helper (`createAppBuild`), on Effect's platform services
 - `src/reactivity/`: cross-process `Reactivity` (`Broadcast`, `DistributedReactivity`, `SqliteBroadcast`, `PostgresBroadcast`, `Payload`)
 - `src/ui/`: `effect/ui/html` + StyleX design system and islands
   - `Html.ts`: Layer 2 — the `h` builder, and views to HTML strings (`render` for patches, `document` for pages)
