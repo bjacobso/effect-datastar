@@ -3,5 +3,5 @@
   "printWidth": 100,
   "tabWidth": 2,
   "useTabs": false,
-  "ignorePatterns": ["**/public/**", "**/dist/**", "packages/datastar/client/**"]
+  "ignorePatterns": ["**/public/**", "**/dist/**", "client/**"]
 }

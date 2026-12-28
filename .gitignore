@@ -1,12 +1,15 @@
-node_modules
-.turbo
+node_modules/
+dist/
+coverage/
+*.tgz
+.cache/
+.turbo/
 *.db
 *.db-*
-# Build output, per app: the server bundle, and the client bundle + CSS (+ a copy of datastar.js) served from public/
-dist
+# Example build output: the client bundle + CSS (+ a copy of datastar.js) served from public/
 **/public/build
 **/public/datastar.js
 # Browser test screenshots
 **/test/e2e/screenshots
-# Load test databases, results and profiles (apps/demo/scripts/load/)
+# Load test databases, results and profiles (examples/demo/scripts/load/)
 .load

@@ -4,5 +4,5 @@
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": ["**/public/**", "**/dist/**", "packages/datastar/client/**"]
+  "ignorePatterns": ["**/public/**", "**/dist/**", "client/**"]
 }
